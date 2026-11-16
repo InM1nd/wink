@@ -1,6 +1,6 @@
 # AGENTS.md — rules for AI coding agents (Codex, Claude Code, …)
 
-Mobile web party games for couples ("Игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
+Mobile web party games for couples ("Wink — игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
 
 ## Stack
 - Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`. Static hosting on Vercel (`vercel.json` rewrites everything to `index.html` so `/r/CODE` works).

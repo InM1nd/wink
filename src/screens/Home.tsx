@@ -29,7 +29,7 @@ export function Home({
     <div className="screen stack">
       <header className="hero">
         <div className="logo">❤️‍🔥</div>
-        <h1>Игры для двоих</h1>
+        <h1>Wink</h1>
         <p className="muted">Свидание станет веселее: два телефона, один QR-код.</p>
       </header>
       {error && <p className="warn center">{error}</p>}

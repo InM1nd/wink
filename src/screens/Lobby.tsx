@@ -12,7 +12,7 @@ export function Lobby({ room }: { room: RoomView }) {
   const share = async () => {
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'Игры для двоих', text: 'Присоединяйся к игре', url: link });
+        await navigator.share({ title: 'Wink', text: 'Присоединяйся к игре', url: link });
         return;
       } catch {
         /* cancelled */
