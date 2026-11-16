@@ -105,13 +105,19 @@ export type Action =
   | { type: 'addScore'; key: string; delta: number }
   | { type: 'batch'; if?: Guard; actions: Action[] };
 
-export type ClientMessage =
-  | { t: 'hello'; code?: string; create?: boolean; playerId: string; name: string }
-  | { t: 'action'; action: Action }
-  | { t: 'ping' };
+/**
+ * Messages on the Supabase Realtime broadcast channel `room:<CODE>` (event "msg").
+ * The host phone is the authority; guests send hello/action, the host answers with
+ * per-recipient views. Every client on the channel can technically see every message,
+ * so `to` is addressing, not encryption.
+ */
+export type BusMessage =
+  | { t: 'hello'; from: PlayerId; session: string; name: string }
+  | { t: 'action'; from: PlayerId; session: string; seq: number; action: Action }
+  | { t: 'view'; to: PlayerId; session: string; ack: number; view: RoomView; now: number }
+  | { t: 'error'; to: PlayerId; code: string; message: string };
 
-export type ServerMessage =
-  | { t: 'welcome'; code: string; playerId: string }
-  | { t: 'state'; view: RoomView; now: number }
-  | { t: 'error'; code: string; message: string }
-  | { t: 'pong'; now: number };
+export interface PresenceMember {
+  id: PlayerId;
+  role: 'host' | 'guest';
+}

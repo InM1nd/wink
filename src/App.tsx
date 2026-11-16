@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { GameId } from '../shared/types.ts';
-import { LocalTransport, WsTransport, type Transport, type TransportState } from './net/transport.ts';
+import { LocalTransport, type Transport, type TransportState } from './net/transport.ts';
+import { RealtimeTransport, loadHostedRoom, type KV } from './net/realtime.ts';
+import { getBusFactory, isOnlineConfigured } from './net/config.ts';
 import { getName, getPlayerId } from './lib/storage.ts';
-import { normalizeCode } from '../shared/room.ts';
+import { makeRoomCode, normalizeCode } from '../shared/room.ts';
 import { Home, type HomeChoice } from './screens/Home.tsx';
 import { Lobby } from './screens/Lobby.tsx';
 import { GameMenu, adultReady } from './screens/GameMenu.tsx';
@@ -10,6 +12,17 @@ import { AdultSetup } from './screens/AdultSetup.tsx';
 import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
 import { Card } from './components/ui.tsx';
+
+const browserKV: KV = {
+  get: (k) => localStorage.getItem(k),
+  set: (k, v) => {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* quota */
+    }
+  },
+};
 
 function codeFromPath(): string | undefined {
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]+)/);
@@ -23,22 +36,20 @@ export function App() {
 
   // Opening /r/CODE with a known name joins straight away.
   useEffect(() => {
-    if (presetCode && getName() && !transport) start({ kind: 'join', name: getName(), code: presetCode });
+    if (presetCode && getName() && !transport && isOnlineConfigured()) start({ kind: 'join', name: getName(), code: presetCode });
   }, []);
 
   function start(c: HomeChoice) {
     setHomeError(undefined);
     if (c.kind === 'local') return setTransport(new LocalTransport(c.names));
-    const t = new WsTransport({
-      playerId: getPlayerId(),
-      name: c.name,
-      code: c.kind === 'join' ? c.code : undefined,
-      create: c.kind === 'create',
-      onCode: (code) => {
-        if (location.pathname !== `/r/${code}`) history.replaceState(null, '', `/r/${code}`);
-      },
-    });
-    setTransport(t);
+    const bus = getBusFactory();
+    if (!bus) return setHomeError('Онлайн-режим не настроен. Доступна игра на одном телефоне.');
+    const playerId = getPlayerId();
+    const code = c.kind === 'join' ? c.code : makeRoomCode();
+    // Re-opening a room I host (state saved on this phone) makes me the host again.
+    const role = c.kind === 'create' || loadHostedRoom(browserKV, code, playerId) ? 'host' : 'guest';
+    if (location.pathname !== `/r/${code}`) history.replaceState(null, '', `/r/${code}`);
+    setTransport(new RealtimeTransport({ role, code, playerId, name: c.name, bus, kv: browserKV }));
   }
 
   function leave(error?: string) {
@@ -48,12 +59,12 @@ export function App() {
     history.replaceState(null, '', '/');
   }
 
-  if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} />;
-  return <Room key={String(transport.viewer())} transport={transport} onLeave={leave} />;
+  if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
+  return <Room transport={transport} onLeave={leave} />;
 }
 
 function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: string) => void }) {
-  const [state, setState] = useState<TransportState>({ status: 'connecting', view: null, clockOffset: 0, error: null });
+  const [state, setState] = useState<TransportState>({ status: 'connecting', view: null, clockOffset: 0, error: null, waitingForHost: false });
   const [handoffTo, setHandoffTo] = useState<string | null>(null);
   const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
   const [showRules, setShowRules] = useState(true);
@@ -85,7 +96,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
     };
   }, [room, me, partner, state.clockOffset, transport]);
 
-  if (state.error && (state.error.code === 'no_room' || state.error.code === 'room_full')) {
+  if (state.error && (state.error.code === 'room_full' || state.error.code === 'code_taken')) {
     return (
       <div className="screen stack center">
         <p className="warn">{state.error.message}</p>
@@ -95,7 +106,18 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       </div>
     );
   }
-  if (!room || !me) return <div className="screen center muted">Подключаемся…</div>;
+  if (!room || !me)
+    return (
+      <div className="screen stack center">
+        <p className="muted">Подключаемся к комнате {transport instanceof RealtimeTransport ? transport.code : ''}…</p>
+        {state.waitingForHost && (
+          <p className="muted">Создатель комнаты пока не в сети. Попроси его открыть игру — подключение произойдёт само.</p>
+        )}
+        <button className="btn ghost small" onClick={() => onLeave()}>
+          На главную
+        </button>
+      </div>
+    );
 
   if (handoffTo) {
     const name = room.players.find((p) => p.id === handoffTo)?.name;
@@ -182,8 +204,9 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         </label>
       </header>
       {state.status !== 'online' && !transport.local && <p className="banner">Нет связи, переподключаемся…</p>}
-      {partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
-      {state.error && state.error.code !== 'no_room' && <p className="banner">{state.error.message}</p>}
+      {state.waitingForHost && <p className="banner">{partner?.name ?? 'Создатель комнаты'} не в сети — ждём, игра продолжится сама</p>}
+      {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
+      {state.error && state.error.message && <p className="banner">{state.error.message}</p>}
       {transport.local && <p className="muted center small-text">Сейчас смотрит: {me.name}</p>}
       <main className="stack">{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
     </div>

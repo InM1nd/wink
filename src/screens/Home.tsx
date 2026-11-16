@@ -7,7 +7,17 @@ export type HomeChoice =
   | { kind: 'join'; name: string; code: string }
   | { kind: 'local'; names: [string, string] };
 
-export function Home({ onChoose, presetCode, error }: { onChoose: (c: HomeChoice) => void; presetCode?: string; error?: string }) {
+export function Home({
+  onChoose,
+  presetCode,
+  error,
+  online,
+}: {
+  onChoose: (c: HomeChoice) => void;
+  presetCode?: string;
+  error?: string;
+  online: boolean;
+}) {
   const [name, setNameState] = useState(getName());
   const [code, setCode] = useState(presetCode ?? '');
   const [mode, setMode] = useState<'main' | 'join' | 'local'>(presetCode ? 'join' : 'main');
@@ -23,6 +33,11 @@ export function Home({ onChoose, presetCode, error }: { onChoose: (c: HomeChoice
         <p className="muted">Свидание станет веселее: два телефона, один QR-код.</p>
       </header>
       {error && <p className="warn center">{error}</p>}
+      {!online && (
+        <p className="banner">
+          Онлайн-режим (два телефона) не настроен: нет VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. Можно играть на одном телефоне.
+        </p>
+      )}
       <label className="field">
         <span>Как тебя зовут?</span>
         <input value={name} onChange={(e) => setNameState(e.target.value)} placeholder="Имя" maxLength={24} />
@@ -30,10 +45,10 @@ export function Home({ onChoose, presetCode, error }: { onChoose: (c: HomeChoice
 
       {mode === 'main' && (
         <>
-          <button className="btn" disabled={!n} onClick={() => (remember(), onChoose({ kind: 'create', name: n }))}>
+          <button className="btn" disabled={!n || !online} onClick={() => (remember(), onChoose({ kind: 'create', name: n }))}>
             Создать комнату
           </button>
-          <button className="btn ghost" disabled={!n} onClick={() => setMode('join')}>
+          <button className="btn ghost" disabled={!n || !online} onClick={() => setMode('join')}>
             Войти по коду
           </button>
           <button className="btn ghost" disabled={!n} onClick={() => setMode('local')}>
@@ -56,7 +71,7 @@ export function Home({ onChoose, presetCode, error }: { onChoose: (c: HomeChoice
           </label>
           <button
             className="btn"
-            disabled={!n || code.length < 4}
+            disabled={!n || code.length < 4 || !online}
             onClick={() => (remember(), onChoose({ kind: 'join', name: n, code }))}
           >
             Войти

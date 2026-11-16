@@ -4,11 +4,30 @@
 
 Игры: 🕵️ Шпион за столиком · ⚡ Синхрон · 🎲 Ставки на тебя · 🔥 Желания вслепую (18+) · 💰 Аукцион желаний (18+).
 
+Хостинг: **Vercel** (статический сайт) + **Supabase Realtime** (связь двух телефонов). Своего сервера нет: телефон, создавший комнату, — «хост».
+
+## Локально
 ```bash
 npm install
-npm run dev        # http://localhost:5173 (и http://<IP-компьютера>:5173 с телефона в той же Wi‑Fi)
-npm run check      # typecheck + build + тест двух клиентов
-npm run build && npm start   # продакшен: http://localhost:8787
+cp .env.example .env   # вписать URL и anon key из Supabase (без них работает только «один телефон»)
+npm run dev            # http://localhost:5173 и http://<IP-компьютера>:5173 с телефона в той же Wi‑Fi
+npm run check          # typecheck + build + офлайн-тест двух клиентов
 ```
+
+## Деплой
+### 1. Supabase (связь)
+1. Зайти на https://supabase.com → Sign in with GitHub → **New project** (бесплатный план, любой регион поближе, например Frankfurt; пароль БД можно сгенерировать — он нам не нужен).
+2. Когда проект создастся: **Project Settings → API** (или кнопка **Connect**) → скопировать **Project URL** и **anon public** key (в новых проектах он может называться **publishable key**, `sb_publishable_…` — тоже подходит).
+3. Realtime включён по умолчанию, таблицы создавать не нужно. Проверить только, что в **Realtime → Settings** не включено «Allow only private channels» (по умолчанию выключено).
+
+### 2. Vercel (сайт)
+1. Залить репозиторий на GitHub.
+2. https://vercel.com → **Add New… → Project** → импортировать репозиторий. Framework определится как Vite (`vercel.json` уже настроен, `/r/КОД` работает).
+3. В **Environment Variables** добавить:
+   - `VITE_SUPABASE_URL` = Project URL
+   - `VITE_SUPABASE_ANON_KEY` = anon / publishable key
+4. **Deploy**. Если переменные добавлены после первого деплоя — сделать **Redeploy**: Vite вшивает их при сборке.
+
+Ограничения бесплатного Supabase: проект ставится на паузу после ~7 дней без активности (снимается кнопкой в панели), есть лимиты на одновременные подключения и сообщения в месяц — для тестов с запасом.
 
 Спека: [design/SPEC.md](design/SPEC.md). Правила для AI-агентов: [AGENTS.md](AGENTS.md).

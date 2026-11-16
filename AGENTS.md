@@ -3,57 +3,65 @@
 Mobile web party games for couples ("Игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
 
 ## Stack
-- Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`.
-- Server: Node ≥ 22.18 running `.ts` directly (native type stripping, no build step) + `ws`. Rooms live in memory.
-- Shared: `shared/` is imported by both client and server — keep it free of DOM and Node APIs.
-- Runtime deps: `react`, `react-dom`, `ws`, `qrcode`. That's it.
+- Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`. Static hosting on Vercel (`vercel.json` rewrites everything to `index.html` so `/r/CODE` works).
+- Realtime: Supabase Realtime (supabase-js v2) Broadcast + Presence on channel `room:<CODE>`. No database tables, no own server.
+- Authority: the phone that created the room (host) runs `shared/room.ts`; guests send actions, host sends each guest its own projected view.
+- Shared: `shared/` must stay free of DOM and Node APIs. Scripts/tests run on Node ≥ 22.18 via native type stripping.
+- Runtime deps: `react`, `react-dom`, `@supabase/supabase-js` (lazy-loaded), `qrcode`. That's it.
+- Config: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (`.env.example`). Without them only one-phone mode works.
 
 ## Folder structure
 ```
 shared/types.ts        protocol + room/state types (RoomState, RoomView, Action, messages)
 shared/room.ts         pure room reducer: createRoom, joinRoom, applyAction, projectRoom, matchAnswers
-server/index.ts        HTTP (serves dist/, SPA fallback, /healthz) + WebSocket /ws
-src/net/transport.ts   WsTransport (online, reconnect, queue) and LocalTransport (one phone)
+src/net/bus.ts         Bus interface (broadcast + presence) and MemoryHub (in-memory fake for tests)
+src/net/supabaseBus.ts Bus over Supabase Realtime
+src/net/realtime.ts    RealtimeTransport: host authority / guest client, seq+ack resend, host state persistence
+src/net/transport.ts   Transport interface, LocalTransport (one phone)
+src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS__)
 src/games/engine.tsx   GameContext/useGame + helpers: hasSubmitted, revealedValues, guarded, useTimeLeft
 src/games/registry.ts  list of games (GameDef) — the only place a game is registered
 src/games/<id>/        one folder per game, main component <Name>Game.tsx
 src/content/*.ts       all game texts (Russian), adult items carry a boundary tag
 src/screens/           Home, Lobby, GameMenu, AdultSetup
 src/components/ui.tsx  small shared UI pieces (Card, Scores, Countdown, QrCode, WaitingForPartner, HandoffHint, SkipButton)
-scripts/two-client-test.ts  end-to-end protocol test (real server + 2 ws clients)
-scripts/ui-smoke.py    optional browser smoke test (Python Playwright + Chrome)
+scripts/two-client-test.ts  offline protocol test: host + guest RealtimeTransport over MemoryHub
+scripts/ui-smoke.py    optional browser smoke test (Python Playwright + Chrome, channel relayed by the script)
 design/SPEC.md         rules, screens, data model (Russian)
 ```
 
 ## Run / test
 ```bash
 npm install
-npm run dev          # server :8787 (watch) + Vite :5173 (proxies /ws), open on phone via LAN IP
+cp .env.example .env # fill Supabase URL + anon key (optional: without it only one-phone mode)
+npm run dev          # Vite :5173 (--host, so a phone on the same Wi-Fi can open http://<LAN-IP>:5173)
 npm run typecheck    # tsc, no emit
-npm run build        # client -> dist/
-npm start            # production: one process serves dist/ + /ws on $PORT (default 8787)
-npm run test:e2e     # spins up its own server on a random port
+npm run build        # -> dist/ (deployed by Vercel)
+npm run preview      # serve dist/ locally
+npm run test:e2e     # offline, in-memory fake channel, no Supabase needed
 npm run check        # typecheck + build + test:e2e
-# optional UI smoke: npm run build && PORT=8799 npm start & python3 scripts/ui-smoke.py
+# optional UI smoke: npm run build && (npx vite preview --port 4173 &) && python3 scripts/ui-smoke.py
 ```
 
 ## Coding conventions
-- TypeScript strict; no `any`, no `@ts-ignore`. `erasableSyntaxOnly` is on: no enums, namespaces or constructor parameter properties (the server runs via type stripping).
+- TypeScript strict; no `any`, no `@ts-ignore`. `erasableSyntaxOnly` is on: no enums, namespaces or constructor parameter properties (tests and scripts run via Node type stripping).
 - Relative imports include the `.ts`/`.tsx` extension.
 - Small function components; one game = one folder; extract a sub-component once a file passes ~250 lines.
 - No new dependencies without a clear reason stated in the commit message (prefer a 20-line helper). Never add a state library, router, CSS framework or realtime SaaS for the MVP.
 - Styling stays simple (design pass is done later by a human). Use existing classes in `styles.css`; mobile portrait first, tap targets ≥ 44px.
 - All game logic must go through engine actions — no direct socket calls from components.
-- Don't change the wire protocol (`shared/types.ts`) without updating `server/`, `LocalTransport`, the e2e test and SPEC.md together.
+- Don't change the wire protocol (`BusMessage` in `shared/types.ts`) without updating `realtime.ts`, the e2e test and SPEC.md together.
+- Never import `supabaseBus.ts` statically from UI code paths other than `config.ts`; the SDK must stay lazy-loaded.
+- Never add a database table or Edge Function unless the owner asks; rooms live on the host phone.
 
 ## Engine primitives (see `shared/room.ts`)
 - `selectGame` — start/reset a game (seed, initial `scores`, `phase`). `gameId: null` returns to menu.
 - `patchGame` — set `phase` / `round` / merge flat keys into `game.data` (use keys like `res:<pid>:<n>` so concurrent patches never clobber each other).
-- `submitSecret` — hidden answer. `reveal:'auto'` reveals when both answered (simultaneous reveal); `'manual'` waits for `reveal`; `match:'strict'|'soft'` makes the server reveal only matching keys.
-- `reveal`, `startTimer` (server-clock `endsAt`), `addScore`.
+- `submitSecret` — hidden answer. `reveal:'auto'` reveals when both answered (simultaneous reveal); `'manual'` waits for `reveal`; `match:'strict'|'soft'` makes the host reveal only matching keys.
+- `reveal`, `startTimer` (host-clock `endsAt`; guests correct with `now` from each view), `addScore`.
 - `batch` with guard `if: {gameId, phase, round, absent}` — atomic; use the `guarded(room, actions)` helper for every "Дальше" so double taps on two phones apply once.
 - Determinism: derive decks/penalties from `room.game.seed` (`shuffled`, `pick` in `src/lib/random.ts`), never from `Math.random()` at render time.
-- Secrets never leave the server unrevealed: `projectRoom` only sends `submitted` lists and the viewer's own values. Keep it that way.
+- Privacy model (keep it, and document any change in SPEC.md): `projectRoom` only exposes `submitted` lists and the viewer's own values. The host's own view never goes on the wire. Guest secrets do reach the host phone (host-trust), and any client on the channel can read broadcast traffic — `to` is addressing, not encryption. Don't claim stronger privacy in UI text.
 
 ## How to add a new game
 1. Add the id to `GameId` in `shared/types.ts`.
@@ -73,10 +81,10 @@ npm run check        # typecheck + build + test:e2e
 - Every adult item has exactly one tag from `ADULT_TAGS`; filter with `allowedItems(items, room.blockedTags)`. Never reveal which player blocked a tag.
 - Every adult screen needs a skip action with no penalty and no explanation required.
 - Public mode (`settings.publicMode`, 🙈) must hide all adult games from the menu and cover an active adult game.
-- Blind-matching games must use `match` secrets so a partner's "нет" never reaches the other phone.
+- Blind-matching games must use `match` secrets so only matches are sent to the guest and the host's answers never leave the host phone.
 
 ## Definition of done
 - `npm run typecheck` and `npm run build` pass with zero errors.
-- `npm run test:e2e` passes (two clients: create → join → round completes), extended for new behaviour.
+- `npm run test:e2e` passes (host + guest over the in-memory channel: create → join → round completes, reconnects), extended for new behaviour.
 - Manually (or via `scripts/ui-smoke.py`) checked on a ~412×915 portrait viewport, both online and one-phone mode.
 - SPEC.md updated if rules, phases or data keys changed. No new deps without justification. Nothing pushed or deployed unless the owner asked.
