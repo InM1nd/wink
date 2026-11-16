@@ -1,0 +1,11 @@
+{
+  "name": "Игры для двоих",
+  "short_name": "Для двоих",
+  "lang": "ru",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1b1022",
+  "theme_color": "#1b1022",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

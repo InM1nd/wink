@@ -1,0 +1,162 @@
+import { useEffect, useState } from 'react';
+import type { Action, PlayerId } from '../../../shared/types.ts';
+import { BET_QUESTIONS, FORFEITS } from '../../content/bets.ts';
+import { pick, shuffled } from '../../lib/random.ts';
+import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
+import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
+
+export const BET_ROUNDS = 10;
+export const START_CHIPS = 10;
+export const MAX_BET = 3;
+export const chipsKey = (pid: PlayerId) => `chips:${pid}`;
+const betKey = (r: number) => `bets:${r}`;
+
+type SubjectAnswer = { answer: number };
+type Prediction = { guess: number; bet: number };
+
+export function BetsGame() {
+  const { room, me, partner, send } = useGame();
+  const r = room.game.round;
+  const key = betKey(r);
+  const subjectId = room.players[r % 2].id;
+  const subject = room.players.find((p) => p.id === subjectId)!;
+  const iAmSubject = subjectId === me.id;
+  const q = shuffled(BET_QUESTIONS, room.game.seed)[r % BET_QUESTIONS.length];
+  const myChips = room.scores[chipsKey(me.id)] ?? 0;
+  const [choice, setChoice] = useState<number | null>(null);
+  const [bet, setBet] = useState(1);
+  useEffect(() => {
+    setChoice(null);
+    setBet(1);
+  }, [r]);
+
+  const submitted = hasSubmitted(room, key, me.id);
+  const values = revealedValues<SubjectAnswer | Prediction>(room, key);
+
+  const scoreItems = [
+    { label: `${me.name} 🪙`, value: myChips },
+    { label: `${partner.name} 🪙`, value: room.scores[chipsKey(partner.id)] ?? 0 },
+  ];
+
+  if (room.game.phase === 'results') {
+    const mine = room.scores[chipsKey(me.id)] ?? 0;
+    const theirs = room.scores[chipsKey(partner.id)] ?? 0;
+    return (
+      <div className="stack">
+        <Scores items={scoreItems} />
+        <Card className="center">
+          <h2>{mine === theirs ? 'Ничья!' : `Победа: ${mine > theirs ? me.name : partner.name} 🏆`}</h2>
+          <p>Проигравший выбирает, кто платит за такси 😉</p>
+        </Card>
+      </div>
+    );
+  }
+
+  const next = (skipped = false) => {
+    const actions: Action[] = [];
+    if (!skipped && values) {
+      const ans = values[subjectId] as SubjectAnswer;
+      const pred = values[subjectId === me.id ? partner.id : me.id] as Prediction;
+      const predictorId = subjectId === me.id ? partner.id : me.id;
+      const right = ans.answer === pred.guess;
+      actions.push({ type: 'addScore', key: chipsKey(predictorId), delta: right ? pred.bet : -pred.bet });
+    }
+    const chipsAfter = (pid: PlayerId) => {
+      let c = room.scores[chipsKey(pid)] ?? 0;
+      for (const a of actions) if (a.type === 'addScore' && a.key === chipsKey(pid)) c += a.delta;
+      return c;
+    };
+    const over = r + 1 >= BET_ROUNDS || room.players.some((p) => chipsAfter(p.id) <= 0);
+    actions.push({ type: 'patchGame', data: { [`res:${r}`]: skipped ? 'skip' : 'done' } });
+    actions.push(over ? { type: 'patchGame', phase: 'results' } : { type: 'patchGame', round: r + 1 });
+    send(guarded(room, actions));
+  };
+
+  let body;
+  if (values) {
+    const ans = values[subjectId] as SubjectAnswer;
+    const predictorId = room.players.find((p) => p.id !== subjectId)!.id;
+    const pred = values[predictorId] as Prediction;
+    const right = ans.answer === pred.guess;
+    const loserId = right ? subjectId : predictorId;
+    const loser = room.players.find((p) => p.id === loserId)!;
+    const predictor = room.players.find((p) => p.id === predictorId)!;
+    body = (
+      <Card className="center">
+        <p>
+          {subject.name} ответил(а): <b>{q.options[ans.answer]}</b>
+        </p>
+        <p>
+          {predictor.name} ставил(а) {pred.bet} 🪙 на: <b>{q.options[pred.guess]}</b>
+        </p>
+        <p className={right ? 'ok big' : 'warn big'}>{right ? `Угадано! +${pred.bet} 🪙` : `Мимо! −${pred.bet} 🪙`}</p>
+        <p className="muted">Фант для {loser.name}:</p>
+        <p className="task">{pick(FORFEITS, room.game.seed, r)}</p>
+        <button className="btn" onClick={() => next()}>
+          Дальше
+        </button>
+        <SkipButton label="Пропустить фант" onClick={() => next()} />
+      </Card>
+    );
+  } else if (submitted) {
+    body = <WaitingForPartner />;
+  } else if (iAmSubject) {
+    body = (
+      <Card>
+        <p className="muted">Ответь честно про себя — {partner.name} не увидит, пока оба не ответите.</p>
+        <div className="stack">
+          {q.options.map((o, i) => (
+            <button key={o} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
+              {o}
+            </button>
+          ))}
+        </div>
+        <button className="btn" disabled={choice === null} onClick={() => send({ type: 'submitSecret', key, value: { answer: choice } })}>
+          Ответить
+        </button>
+      </Card>
+    );
+  } else {
+    const maxBet = Math.max(1, Math.min(MAX_BET, myChips));
+    body = (
+      <Card>
+        <p className="muted">Угадай, что ответит {subject.name}, и поставь фишки.</p>
+        <div className="stack">
+          {q.options.map((o, i) => (
+            <button key={o} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
+              {o}
+            </button>
+          ))}
+        </div>
+        <div className="row bet">
+          <span>Ставка:</span>
+          {Array.from({ length: maxBet }, (_, i) => i + 1).map((b) => (
+            <button key={b} className={`chip ${bet === b ? 'selected' : ''}`} onClick={() => setBet(b)}>
+              {b} 🪙
+            </button>
+          ))}
+        </div>
+        <button
+          className="btn"
+          disabled={choice === null}
+          onClick={() => send({ type: 'submitSecret', key, value: { guess: choice, bet: Math.min(bet, maxBet) } })}
+        >
+          Поставить
+        </button>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="stack">
+      <Scores items={[...scoreItems, { label: 'Раунд', value: `${r + 1}/${BET_ROUNDS}` }]} />
+      <Card className="center">
+        <p className="muted">Вопрос про {iAmSubject ? 'тебя' : subject.name}</p>
+        <h2>{q.q}</h2>
+      </Card>
+      {body}
+      {!values && <SkipButton label="Пропустить вопрос" onClick={() => next(true)} />}
+      <HandoffHint />
+    </div>
+  );
+}

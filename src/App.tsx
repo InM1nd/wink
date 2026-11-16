@@ -1,0 +1,191 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { GameId } from '../shared/types.ts';
+import { LocalTransport, WsTransport, type Transport, type TransportState } from './net/transport.ts';
+import { getName, getPlayerId } from './lib/storage.ts';
+import { normalizeCode } from '../shared/room.ts';
+import { Home, type HomeChoice } from './screens/Home.tsx';
+import { Lobby } from './screens/Lobby.tsx';
+import { GameMenu, adultReady } from './screens/GameMenu.tsx';
+import { AdultSetup } from './screens/AdultSetup.tsx';
+import { GameContext, type GameCtx } from './games/engine.tsx';
+import { gameById } from './games/registry.ts';
+import { Card } from './components/ui.tsx';
+
+function codeFromPath(): string | undefined {
+  const m = location.pathname.match(/^\/r\/([A-Za-z0-9]+)/);
+  return m ? normalizeCode(m[1]) : undefined;
+}
+
+export function App() {
+  const [transport, setTransport] = useState<Transport | null>(null);
+  const [homeError, setHomeError] = useState<string>();
+  const presetCode = codeFromPath();
+
+  // Opening /r/CODE with a known name joins straight away.
+  useEffect(() => {
+    if (presetCode && getName() && !transport) start({ kind: 'join', name: getName(), code: presetCode });
+  }, []);
+
+  function start(c: HomeChoice) {
+    setHomeError(undefined);
+    if (c.kind === 'local') return setTransport(new LocalTransport(c.names));
+    const t = new WsTransport({
+      playerId: getPlayerId(),
+      name: c.name,
+      code: c.kind === 'join' ? c.code : undefined,
+      create: c.kind === 'create',
+      onCode: (code) => {
+        if (location.pathname !== `/r/${code}`) history.replaceState(null, '', `/r/${code}`);
+      },
+    });
+    setTransport(t);
+  }
+
+  function leave(error?: string) {
+    transport?.close();
+    setTransport(null);
+    setHomeError(error);
+    history.replaceState(null, '', '/');
+  }
+
+  if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} />;
+  return <Room key={String(transport.viewer())} transport={transport} onLeave={leave} />;
+}
+
+function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: string) => void }) {
+  const [state, setState] = useState<TransportState>({ status: 'connecting', view: null, clockOffset: 0, error: null });
+  const [handoffTo, setHandoffTo] = useState<string | null>(null);
+  const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
+  const [showRules, setShowRules] = useState(true);
+  useEffect(() => transport.subscribe(setState), [transport]);
+
+  const room = state.view;
+  const viewer = transport.viewer();
+  const me = room?.players.find((p) => p.id === viewer);
+  const partner = room?.players.find((p) => p.id !== viewer);
+  const send = transport.send.bind(transport);
+  const gameId = room?.game.id ?? null;
+  useEffect(() => setShowRules(true), [gameId]);
+
+  const ctx: GameCtx | null = useMemo(() => {
+    if (!room || !me || !partner) return null;
+    return {
+      room,
+      me,
+      partner,
+      send,
+      now: () => Date.now() + state.clockOffset,
+      local: transport.local,
+      handoff: () => {
+        if (transport instanceof LocalTransport) {
+          transport.switchViewer();
+          setHandoffTo(transport.viewer());
+        }
+      },
+    };
+  }, [room, me, partner, state.clockOffset, transport]);
+
+  if (state.error && (state.error.code === 'no_room' || state.error.code === 'room_full')) {
+    return (
+      <div className="screen stack center">
+        <p className="warn">{state.error.message}</p>
+        <button className="btn" onClick={() => onLeave()}>
+          На главную
+        </button>
+      </div>
+    );
+  }
+  if (!room || !me) return <div className="screen center muted">Подключаемся…</div>;
+
+  if (handoffTo) {
+    const name = room.players.find((p) => p.id === handoffTo)?.name;
+    return (
+      <div className="screen handoff">
+        <p>Передай телефон</p>
+        <h1>{name}</h1>
+        <button className="btn" onClick={() => setHandoffTo(null)}>
+          Я — {name}, показать
+        </button>
+      </div>
+    );
+  }
+
+  const game = gameById(room.game.id);
+  const publicMode = room.settings.publicMode;
+  let content;
+  if (!ctx) content = <Lobby room={room} />;
+  else if (adultFor) {
+    content = (
+      <AdultSetup
+        onCancel={() => setAdultFor(null)}
+        onDone={() => {
+          const g = adultFor !== 'edit' ? gameById(adultFor) : undefined;
+          setAdultFor(null);
+          if (g) send(g.start(room));
+        }}
+      />
+    );
+  } else if (!game) {
+    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} />;
+  } else if (game.adult && publicMode) {
+    content = (
+      <Card className="center">
+        <p>🙈 Включён режим «на людях» — игра скрыта.</p>
+        <button className="btn" onClick={() => send({ type: 'setSettings', publicMode: false })}>
+          Показать снова
+        </button>
+      </Card>
+    );
+  } else if (game.adult && !adultReady(room.players)) {
+    content = (
+      <Card className="center">
+        <p>Для этой игры оба должны подтвердить 18+ и выбрать границы.</p>
+        <button className="btn" onClick={() => setAdultFor(game.id)}>
+          Настроить
+        </button>
+      </Card>
+    );
+  } else {
+    content = (
+      <>
+        <div className="game-head">
+          <h2>
+            {game.emoji} {game.title}
+          </h2>
+          <button className="btn ghost small" onClick={() => setShowRules((s) => !s)}>
+            {showRules ? 'Скрыть правила' : 'Правила'}
+          </button>
+        </div>
+        {showRules && (
+          <Card className="rules">
+            <ul>{game.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+          </Card>
+        )}
+        <game.Component />
+      </>
+    );
+  }
+
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <button className="link" onClick={() => (game ? send({ type: 'selectGame', gameId: null }) : onLeave())}>
+          {game ? '← Игры' : '← Выйти'}
+        </button>
+        <span className="room-code">
+          {transport.local ? 'Один телефон' : room.code}
+          {!transport.local && <i className={`dot ${state.status}`} title={state.status} />}
+        </span>
+        <label className="public-toggle" title="Режим «на людях» скрывает 18+">
+          <input type="checkbox" checked={publicMode} onChange={(e) => send({ type: 'setSettings', publicMode: e.target.checked })} />
+          🙈
+        </label>
+      </header>
+      {state.status !== 'online' && !transport.local && <p className="banner">Нет связи, переподключаемся…</p>}
+      {partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
+      {state.error && state.error.code !== 'no_room' && <p className="banner">{state.error.message}</p>}
+      {transport.local && <p className="muted center small-text">Сейчас смотрит: {me.name}</p>}
+      <main className="stack">{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
+    </div>
+  );
+}

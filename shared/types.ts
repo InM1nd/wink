@@ -1,0 +1,117 @@
+export type PlayerId = string;
+
+export type GameId = 'spy' | 'sync' | 'bets' | 'wishes' | 'auction';
+
+export interface Player {
+  id: PlayerId;
+  name: string;
+  connected: boolean;
+  /** Player confirmed they are 18+ (needed for adult games). */
+  ageOk: boolean;
+  /** Player has saved their boundaries (which content tags to exclude). */
+  boundariesSet: boolean;
+}
+
+export interface GameState {
+  id: GameId | null;
+  phase: string;
+  round: number;
+  seed: number;
+  /** Public game data. Flat keys (e.g. `cur:<pid>`) so concurrent patches do not clobber each other. */
+  data: Record<string, unknown>;
+}
+
+export interface Timer {
+  endsAt: number;
+  durationMs: number;
+}
+
+export type MatchMode = 'strict' | 'soft';
+
+export interface SecretMode {
+  /** auto: reveal as soon as every player submitted; manual: only via `reveal` action. */
+  reveal: 'auto' | 'manual';
+  /** If set, the server never reveals raw values, only the keys both players accepted. */
+  match?: MatchMode;
+}
+
+export type RevealResult =
+  | { kind: 'all'; values: Record<PlayerId, unknown> }
+  /** itemId -> 'yes' (both yes) | 'maybe' (soft mode: yes+maybe or maybe+maybe) */
+  | { kind: 'match'; matches: Record<string, 'yes' | 'maybe'> };
+
+export interface RoomState {
+  code: string;
+  hostId: PlayerId;
+  createdAt: number;
+  updatedAt: number;
+  version: number;
+  players: Player[];
+  /** Server-only per-player data. */
+  private: Record<PlayerId, { blocked: string[] }>;
+  settings: { publicMode: boolean };
+  game: GameState;
+  scores: Record<string, number>;
+  /** Server-only: key -> playerId -> value. */
+  secrets: Record<string, Record<PlayerId, unknown>>;
+  secretModes: Record<string, SecretMode>;
+  revealed: Record<string, RevealResult>;
+  timers: Record<string, Timer>;
+}
+
+/** What a single player is allowed to see. */
+export interface RoomView {
+  code: string;
+  hostId: PlayerId;
+  version: number;
+  players: Player[];
+  settings: { publicMode: boolean };
+  game: GameState;
+  scores: Record<string, number>;
+  /** key -> players that already submitted (values hidden). */
+  submitted: Record<string, PlayerId[]>;
+  /** My own submitted secret values. */
+  mine: Record<string, unknown>;
+  revealed: Record<string, RevealResult>;
+  timers: Record<string, Timer>;
+  myBlocked: string[];
+  /** Union of everyone's blocked tags (who blocked what stays hidden). */
+  blockedTags: string[];
+}
+
+export interface Guard {
+  phase?: string;
+  round?: number;
+  gameId?: GameId | null;
+  /** game.data keys that must NOT exist yet. */
+  absent?: string[];
+}
+
+export type Action =
+  | { type: 'setProfile'; name?: string; ageOk?: boolean; blocked?: string[] }
+  | { type: 'setSettings'; publicMode?: boolean }
+  | {
+      type: 'selectGame';
+      gameId: GameId | null;
+      phase?: string;
+      seed?: number;
+      data?: Record<string, unknown>;
+      scores?: Record<string, number>;
+    }
+  | { type: 'patchGame'; phase?: string; round?: number; data?: Record<string, unknown> }
+  | { type: 'submitSecret'; key: string; value: unknown; reveal?: 'auto' | 'manual'; match?: MatchMode }
+  | { type: 'reveal'; key: string }
+  | { type: 'startTimer'; key: string; ms: number }
+  | { type: 'addScore'; key: string; delta: number }
+  | { type: 'batch'; if?: Guard; actions: Action[] };
+
+export type ClientMessage =
+  | { t: 'hello'; code?: string; create?: boolean; playerId: string; name: string }
+  | { t: 'action'; action: Action }
+  | { t: 'ping' };
+
+export type ServerMessage =
+  | { t: 'welcome'; code: string; playerId: string }
+  | { t: 'state'; view: RoomView; now: number }
+  | { t: 'error'; code: string; message: string }
+  | { t: 'pong'; now: number };
