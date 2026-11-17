@@ -6,8 +6,20 @@ import { SyncGame, syncStartTimer } from './sync/SyncGame.tsx';
 import { BetsGame, chipsKey, MAX_BET, START_CHIPS } from './bets/BetsGame.tsx';
 import { WishesGame } from './wishes/WishesGame.tsx';
 import { AuctionGame, budgetKey, START_BUDGET } from './auction/AuctionGame.tsx';
+import { DateGame } from './date/DateGame.tsx';
+import { startDate } from './date/logic.ts';
 
 export const GAMES: GameDef[] = [
+  {
+    id: 'date',
+    title: 'Вечер на двоих',
+    emoji: '',
+    short: 'Быстрый раунд и тайные миссии',
+    adult: false,
+    rules: [],
+    start: () => startDate(),
+    Component: DateGame,
+  },
   {
     id: 'spy',
     title: 'Шпион за столиком',

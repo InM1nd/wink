@@ -56,7 +56,7 @@ export function App() {
     transport?.close();
     setTransport(null);
     setHomeError(error);
-    history.replaceState(null, '', '/');
+    if (transport instanceof RealtimeTransport) history.replaceState(null, '', '/');
   }
 
   if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
@@ -167,6 +167,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         </button>
       </Card>
     );
+  } else if (game.id === 'date') {
+    content = <game.Component />;
   } else {
     content = (
       <>

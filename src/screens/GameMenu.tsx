@@ -13,6 +13,15 @@ export function GameMenu({ onAdult, onEditBoundaries }: { onAdult: (id: GameId) 
     <div className="stack">
       <h2>Во что играем?</h2>
       {GAMES.filter((g) => !(g.adult && publicMode)).map((g) => (
+        g.id === 'date' ? (
+          <button key={g.id} className="date-cover date-menu-cover" onClick={() => send(g.start(room))}>
+            <span className="date-cover-copy">
+              <span className="date-feature-title">{g.title}</span>
+              <span>{g.short}</span>
+              <span className="date-feature-action">Начать вечер <span aria-hidden="true">↗</span></span>
+            </span>
+          </button>
+        ) : (
         <button
           key={g.id}
           className="game-tile"
@@ -26,6 +35,7 @@ export function GameMenu({ onAdult, onEditBoundaries }: { onAdult: (id: GameId) 
             <span className="muted">{g.short}</span>
           </span>
         </button>
+        )
       ))}
       {publicMode ? (
         <p className="muted center">Режим «на людях»: игры 18+ скрыты.</p>

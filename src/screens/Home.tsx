@@ -35,7 +35,7 @@ export function Home({
       {error && <p className="warn center">{error}</p>}
       {!online && (
         <p className="banner">
-          Онлайн-режим (два телефона) не настроен: нет VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY. Можно играть на одном телефоне.
+          Сейчас можно играть на одном телефоне.
         </p>
       )}
       <label className="field">

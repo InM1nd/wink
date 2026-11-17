@@ -8,6 +8,8 @@ import { MemoryHub } from '../src/net/bus.ts';
 import { RealtimeTransport, type KV } from '../src/net/realtime.ts';
 import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
+import { LocalTransport } from '../src/net/transport.ts';
+import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
 function check(cond: unknown, label: string) {
@@ -163,6 +165,52 @@ async function main() {
   await b.untilView((v) => v.game.data.whileHostAway === true, 'queued action applied after host return', 3000);
   check(a.view.game.id === 'spy' && a.view.revealed['spy:pid-alice:1'] !== undefined, 'host resumed saved state from storage');
   check(!b.st.waitingForHost && b.st.status === 'online', 'guest action queued while host away was applied after return');
+
+  console.log('Вечер на двоих');
+  a.act({ type: 'selectGame', gameId: null });
+  const dateSeed = 101;
+  a.act(startDate(dateSeed));
+  await b.untilView((v) => v.game.id === 'date', 'date started');
+  const missionKey = dateSecretKey(dateSeed, 'mission');
+  const quickKey = dateSecretKey(dateSeed, 'quick');
+  const alice = a.t.viewer();
+  const bob = b.t.viewer();
+  const aliceMission = dateMissionIndex(true, 7);
+  const bobMission = dateMissionIndex(false, 7);
+  a.act(saveDateSecret(a.view, alice, 'mission', aliceMission));
+  await b.untilView((v) => v.submitted[missionKey]?.includes(alice), 'host mission sealed');
+  check(aliceMission !== bobMission && !b.view.mine[missionKey] && !b.view.revealed[missionKey], 'guest cannot see the host mission before reveal');
+  check(revealDateMissions(b.view) === null, 'both players must open or skip before revealing');
+  b.act(saveDateSecret(b.view, bob, 'quick', 2));
+  await a.untilView((v) => v.submitted[quickKey]?.includes(bob), 'prediction sealed');
+  check(!a.view.revealed[quickKey] && !(quickKey in a.view.mine), 'prediction stays hidden until both answer');
+  a.act(saveDateSecret(a.view, alice, 'quick', 1));
+  await b.untilView((v) => v.revealed[quickKey]?.kind === 'all', 'quick reveal');
+  check(b.view.revealed[quickKey].kind === 'all' && b.view.revealed[quickKey].values[alice] === 1
+    && b.view.revealed[quickKey].values[bob] === 2 && !b.view.revealed[missionKey], 'quick reveal preserves the sealed mission');
+  b.act(saveDateSecret(b.view, bob, 'mission', bobMission));
+  await a.untilView((v) => v.submitted[missionKey]?.includes(bob), 'second mission sealed');
+  check(a.view.mine[missionKey] === aliceMission && !a.view.revealed[missionKey], 'host screen keeps its own mission separate');
+  a.act(revealDateMissions(a.view)!);
+  await b.untilView((v) => v.revealed[missionKey]?.kind === 'all', 'missions revealed');
+  check(b.view.revealed[missionKey].kind === 'all' && b.view.revealed[missionKey].values[alice] === aliceMission
+    && b.view.revealed[missionKey].values[bob] === bobMission, 'both mission cards appear together');
+
+  const local = new LocalTransport(['Алиса', 'Борис']);
+  let localView!: RoomView;
+  local.subscribe((state) => { localView = state.view!; });
+  local.send(startDate(dateSeed));
+  local.send(saveDateSecret(localView, local.viewer(), 'mission', aliceMission));
+  const staleChoice = saveDateSecret(localView, local.viewer(), 'quick', 0);
+  local.switchViewer();
+  check(!(missionKey in localView.mine), 'passing the phone hides the first player’s mission');
+  local.send(saveDateSecret(localView, local.viewer(), 'mission', null));
+  local.send(revealDateMissions(localView)!);
+  check(localView.revealed[missionKey]?.kind === 'all' && localView.revealed[missionKey].values.p2 === null, 'skipping a mission allows the other mission to be revealed');
+  local.send({ type: 'selectGame', gameId: null });
+  local.send(startDate(dateSeed + 1));
+  local.send(staleChoice);
+  check(!(quickKey in localView.mine) && !(quickKey in localView.submitted), 'a choice from an earlier session cannot alter the new game');
 
   a.t.close();
   b.t.close();

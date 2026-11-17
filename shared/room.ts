@@ -88,6 +88,7 @@ function checkGuard(room: RoomState, g: Guard | undefined): boolean {
   if (!g) return true;
   if (g.phase !== undefined && room.game.phase !== g.phase) return false;
   if (g.round !== undefined && room.game.round !== g.round) return false;
+  if (g.seed !== undefined && room.game.seed !== g.seed) return false;
   if (g.gameId !== undefined && room.game.id !== g.gameId) return false;
   if (g.absent && g.absent.some((k) => k in room.game.data)) return false;
   return true;

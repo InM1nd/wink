@@ -1,6 +1,6 @@
 export type PlayerId = string;
 
-export type GameId = 'spy' | 'sync' | 'bets' | 'wishes' | 'auction';
+export type GameId = 'spy' | 'sync' | 'bets' | 'wishes' | 'auction' | 'date';
 
 export interface Player {
   id: PlayerId;
@@ -82,6 +82,7 @@ export interface RoomView {
 export interface Guard {
   phase?: string;
   round?: number;
+  seed?: number;
   gameId?: GameId | null;
   /** game.data keys that must NOT exist yet. */
   absent?: string[];
