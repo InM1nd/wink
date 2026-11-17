@@ -1,8 +1,9 @@
 import type { L } from '../i18n/lang.ts';
+import type { Stage } from '../../shared/types.ts';
 
 const t = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
 
-export const DATE_QUESTIONS: { prompt: L; options: L[] }[] = [
+export const DATE_QUESTIONS: { prompt: L; options: L[]; stages?: readonly Stage[] }[] = [
   {
     prompt: t('Как продолжим этот вечер?', 'Як продовжимо цей вечір?', 'How would you continue this evening?'),
     options: [t('Остаться на десерт', 'Залишитися на десерт', 'Stay for dessert'), t('Прогуляться без маршрута', 'Погуляти без маршруту', 'Wander with no plan'), t('Взять вкусное и устроить кино дома', 'Взяти смаколиків і влаштувати кіно вдома', 'Grab snacks and have a movie night at home')],
@@ -12,20 +13,33 @@ export const DATE_QUESTIONS: { prompt: L; options: L[] }[] = [
     options: [t('Завтрак без спешки', 'Сніданок без поспіху', 'A slow breakfast'), t('Поездка в незнакомое место', 'Поїздка в незнайоме місце', 'A trip somewhere new'), t('Вечер настолок дома', 'Вечір настолок удома', 'Board games at home')],
   },
   {
-    prompt: t('Чем бы ты занялся(-лась), если бы у нас был ещё час?', 'Чим би ти зайнявся(лася), якби в нас була ще година?', 'What would you do if we had one more hour?'),
+    prompt: t('Чем займёмся, если у нас будет ещё час?', 'Чим займемося, якщо в нас буде ще година?', 'What would you do if we had one more hour?'),
     options: [t('Попробовать новый десерт', 'Скуштувати новий десерт', 'Try a new dessert'), t('Зайти в место, где ни разу не были', 'Зайти туди, де ми ще не були', 'Go somewhere we’ve never been'), t('Устроить фотопрогулку', 'Влаштувати фотопрогулянку', 'Go on a photo walk')],
   },
   {
+    stages: [2, 3],
     prompt: t('Какой сюрприз завтра тебя бы обрадовал?', 'Який завтрашній сюрприз тебе б порадував?', 'What surprise tomorrow would make you smile?'),
     options: [t('Кофе и что-нибудь вкусное', 'Кава й щось смачненьке', 'Coffee and a treat'), t('Спонтанное приглашение на прогулку', 'Спонтанне запрошення на прогулянку', 'A spur-of-the-moment walk'), t('Плейлист к этому вечеру', 'Плейлист до цього вечора', 'A playlist for tonight')],
   },
   {
+    stages: [2, 3],
     prompt: t('Что хочется попробовать вместе?', 'Що хочеться спробувати разом?', 'What would you like to try together?'),
     options: [t('Приготовить блюдо, которого оба боимся', 'Приготувати страву, за яку обоє боїмося братися', 'Cook a dish we’re both scared of'), t('Сходить на занятие по керамике', 'Піти на заняття з кераміки', 'Take a pottery class'), t('Выбрать поезд вслепую и уехать на день', 'Обрати потяг навмання й поїхати на день', 'Pick a random train and go for a day')],
   },
   {
+    stages: [3],
     prompt: t('Какой маленький ритуал придумаем для нас?', 'Який маленький ритуал вигадаємо для нас?', 'What little ritual would you invent for us?'),
     options: [t('Один новый рецепт по воскресеньям', 'Один новий рецепт щонеділі', 'A new recipe every Sunday'), t('Фото с каждого свидания', 'Фото з кожного побачення', 'A photo from every date'), t('По очереди придумывать планы на вечер', 'По черзі вигадувати плани на вечір', 'Take turns planning the evening')],
+  },
+  {
+    stages: [1],
+    prompt: t('Что скорее понравится на втором свидании?', 'Що більше сподобається на другому побаченні?', 'What would you enjoy on a second date?'),
+    options: [t('Кофе и прогулка', 'Кава й прогулянка', 'Coffee and a walk'), t('Выставка или концерт', 'Виставка чи концерт', 'An exhibition or a gig'), t('Что-то активное: каток, боулинг', 'Щось активне: ковзанка, боулінг', 'Something active: skating, bowling')],
+  },
+  {
+    stages: [1, 2],
+    prompt: t('О чём интереснее поговорить сегодня?', 'Про що цікавіше поговорити сьогодні?', 'What’s more fun to talk about tonight?'),
+    options: [t('Путешествия', 'Подорожі', 'Travel'), t('Смешные истории из детства', 'Смішні історії з дитинства', 'Funny childhood stories'), t('Мечты и планы', 'Мрії та плани', 'Dreams and plans')],
   },
 ];
 

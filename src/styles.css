@@ -496,3 +496,11 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .mini-text small { font-size: 13px; color: #7a5257; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mini-cta { flex: none; font-size: 13px; font-weight: 700; color: var(--wine); padding: 8px 12px; border-radius: 999px; background: #7d2d4314; }
 .sheet .invite-card { margin-top: 26px; }
+
+/* Stage (how well they know each other) */
+.stage-chip {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; cursor: pointer;
+  border-radius: 999px; border: 1px solid #e8b87855; background: #fff4e30d; color: var(--text); font-size: 15px;
+}
+.stage-chip .muted { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.game-tile.on { border-color: var(--gold); background: linear-gradient(180deg, #3a1d27 0%, #2c1620 100%); }

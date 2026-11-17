@@ -24,6 +24,8 @@ import { SERVICES } from '../src/content/auction.ts';
 import { ADULT_TAGS } from '../src/content/types.ts';
 import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS } from '../src/content/invite.ts';
 import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, inviteIcs, makeReply, toBase64Url } from '../src/invite/invite.ts';
+import { forStage } from '../src/content/stage.ts';
+import { applyAction, createRoom } from '../shared/room.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
@@ -329,6 +331,26 @@ async function main() {
   check(decodeSummary(parts)?.[0][0] === 'sum.who' && decodeSummary('Старая запись') === null, 'evening log stores keys (each phone translates), old plain text still readable');
   const wire = JSON.stringify({ data: a.view.game.data, log: a.view.log.map((e) => e.result).filter((r) => decodeSummary(r)) });
   check(!/Согласны|Agreed|Згодні|Победа|Winner/.test(wire), 'no translated UI text in shared room state');
+
+
+  console.log('Ступень знакомства');
+  {
+    const enough = ([1, 2, 3] as const).flatMap((st) => [
+      [`who ${st}`, forStage(WHO_STATEMENTS, st).length, 10],
+      [`bets ${st}`, forStage(BET_QUESTIONS, st).length, 10],
+      [`forfeits ${st}`, forStage(FORFEITS, st).length, 10],
+      [`sync penalties ${st}`, forStage(SYNC_PENALTIES, st).length, 8],
+      [`spy ${st}`, forStage(MISSIONS, st).length, 12],
+      [`date questions ${st}`, forStage(DATE_QUESTIONS, st).length, 3],
+    ] as [string, number, number][]).filter(([, n, min]) => n < min);
+    check(enough.length === 0, `every stage has enough cards${enough.length ? ': ' + enough.map(([k, n]) => `${k}=${n}`).join(', ') : ''}`);
+    const firstDate = JSON.stringify([...forStage(WHO_STATEMENTS, 1), ...forStage(BET_QUESTIONS, 1)]);
+    check(!/люблю|любви|годовщин|ссор/i.test(firstDate), 'first-date decks skip "I love you", anniversaries and fights');
+    check(forStage(WHO_STATEMENTS, undefined).length === forStage(WHO_STATEMENTS, 2).length, 'old rooms without a stage get the middle one');
+    const room = createRoom('STGE', 'p1', 'Аня', 0);
+    check(applyAction(room, 'p1', { type: 'setSettings', stage: 3 }, 1).ok && room.settings.stage === 3, 'stage is stored in room settings');
+    check(!applyAction(room, 'p1', { type: 'setSettings', stage: 7 as never }, 2).ok && room.settings.stage === 3, 'unknown stage rejected');
+  }
 
   a.t.close();
   b.t.close();

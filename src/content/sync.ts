@@ -1,4 +1,5 @@
 import type { L } from '../i18n/lang.ts';
+import { only, type Staged } from './stage.ts';
 
 /** «Синхрон»: words for associations and penalties for a mismatch (safe in public). */
 const w = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
@@ -16,14 +17,14 @@ export const SYNC_WORDS: L[] = [
   w('Сердце', 'Серце', 'Heart'), w('Мороженое', 'Морозиво', 'Ice cream'), w('Песня', 'Пісня', 'Song'), w('Дом', 'Дім', 'Home'),
 ];
 
-export const SYNC_PENALTIES: L[] = [
+export const SYNC_PENALTIES: Staged<L>[] = [
   w('Оба: 10 секунд смотрите друг другу в глаза без смеха', 'Обоє: 10 секунд дивіться одне одному в очі без сміху', 'Both: look into each other’s eyes for 10 seconds without laughing'),
   w('Скажите друг другу по одному комплименту', 'Зробіть одне одному по компліменту', 'Give each other one compliment'),
   w('Изобразите вдвоём любое животное — партнёры угадывают друг друга', 'Кожен показує тварину, а інший вгадує', 'Each act out an animal — and guess each other’s'),
   w('Сделайте общее смешное селфи', 'Зробіть спільне смішне селфі', 'Take a silly selfie together'),
-  w('Каждый называет 3 вещи, которые любит в другом', 'Назвіть по три речі, які любите одне в одному', 'Each name 3 things you love about the other'),
+  only([2, 3], w('Каждый называет 3 вещи, которые любит в другом', 'Назвіть по три речі, які любите одне в одному', 'Each name 3 things you love about the other')),
   w('Обменяйтесь одним предметом до конца раунда', 'Обміняйтеся якоюсь річчю до наступного раунду', 'Trade one item with each other until the next round'),
-  w('Придумайте вместе название для вашей пары', 'Вигадайте разом назву для вашої пари', 'Come up with a name for your couple'),
+  only([2, 3], w('Придумайте вместе название для вашей пары', 'Вигадайте разом назву для вашої пари', 'Come up with a name for your couple')),
   w('Расскажите, что подумали друг о друге при первой встрече', 'Розкажіть, яке перше враження ви справили одне на одного', 'Share your first impressions of each other'),
   w('Изобразите «дай пять» в замедленной съёмке', 'Зробіть «дай п’ять» у сповільненій зйомці', 'Do a high five in slow motion'),
   w('Скажите следующую фразу шёпотом', 'Скажіть наступну фразу пошепки', 'Say your next sentence in a whisper'),
@@ -33,13 +34,15 @@ export const SYNC_PENALTIES: L[] = [
   w('Поменяйтесь местами или ракурсом, если это возможно', 'Поміняйтеся місцями, якщо це можливо', 'Swap seats if you can'),
   w('Каждый рассказывает своё самое неловкое свидание', 'Розкажіть по черзі про своє найневдаліше побачення', 'Take turns telling the story of your worst date ever'),
   w('Сыграйте «камень-ножницы-бумага» до двух побед', 'Зіграйте «камінь-ножиці-папір» до двох перемог', 'Play rock-paper-scissors, best of three'),
-  w('Назовите по одному месту, куда хотите поехать вместе', 'Назвіть по одному місцю, куди хочете поїхати разом', 'Each name a place you want to travel to together'),
+  only([2, 3], w('Назовите по одному месту, куда хотите поехать вместе', 'Назвіть по одному місцю, куди хочете поїхати разом', 'Each name a place you want to travel to together')),
   w('Опишите друг друга тремя словами', 'Опишіть одне одного трьома словами', 'Describe each other in three words'),
-  w('Каждый называет любимое воспоминание с другим', 'Пригадайте по одному улюбленому спільному спогаду', 'Each share a favorite memory of the two of you'),
+  only([2, 3], w('Каждый называет любимое воспоминание с другим', 'Пригадайте по одному улюбленому спільному спогаду', 'Each share a favorite memory of the two of you')),
   w('Изобразите пару из рекламы йогурта', 'Зобразіть пару з реклами йогурту', 'Act like a couple in a yogurt commercial'),
-  w('Пять секунд держитесь за руки и молчите', 'П’ять секунд тримайтеся за руки й мовчіть', 'Hold hands in silence for five seconds'),
+  only([2, 3], w('Пять секунд держитесь за руки и молчите', 'П’ять секунд тримайтеся за руки й мовчіть', 'Hold hands in silence for five seconds')),
   w('Каждый признаётся в одной безобидной странной привычке', 'Зізнайтеся в одній дивній, але безневинній звичці', 'Each confess one weird (but harmless) habit'),
   w('Сделайте друг другу «интервью» из одного вопроса', 'Влаштуйте одне одному міні-інтерв’ю — по одному питанню', 'Interview each other — one question each'),
   w('Придумайте вашу общую суперсилу', 'Вигадайте вашу спільну суперсилу', 'Invent your shared superpower'),
   w('Следующий ход делает тот, кто дольше не моргнёт', 'Влаштуйте переглядки: хто довше не кліпне, той ходить наступним', 'Staring contest: whoever blinks last goes next'),
+  only([1, 2], w('Каждый рассказывает о самой странной своей подработке', 'Кожен розповідає про свою найдивнішу підробітку', 'Each tells about their weirdest job')),
+  only([1, 2], w('Назовите по одному любимому месту в городе', 'Назвіть по одному улюбленому місцю в місті', 'Each name a favorite spot in town')),
 ];

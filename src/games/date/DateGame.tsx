@@ -103,7 +103,7 @@ function MissionCard() {
 function QuickCard({ subjectName, predictorName, subjectTurn }: { subjectName: string; predictorName: string; subjectTurn: boolean }) {
   const { room, me, partner, send, local } = useGame();
   const { t, tr } = useT();
-  const question = dateQuestion(room.game.seed);
+  const question = dateQuestion(room.game.seed, room.settings.stage);
   const key = dateSecretKey(room.game.seed, 'quick');
   const values = revealedValues<number>(room, key);
   const submitted = hasSubmitted(room, key, me.id);

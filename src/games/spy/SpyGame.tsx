@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { PlayerId, RoomView } from '../../../shared/types.ts';
 import { MISSIONS, type Mission } from '../../content/spy.ts';
+import { forStage } from '../../content/stage.ts';
 import { revealedValues, useGame } from '../engine.tsx';
 import { Card, HandoffHint, Scores } from '../../components/ui.tsx';
 import { useT } from '../../i18n/I18n.tsx';
@@ -80,8 +81,9 @@ export function SpyGame() {
 
   function drawMission() {
     const used = usedMissionIds(room);
-    const pool = MISSIONS.filter((m) => !used.has(m.id));
-    const source = pool.length >= 4 ? pool : MISSIONS;
+    const deck = forStage(MISSIONS, room.settings.stage);
+    const pool = deck.filter((m) => !used.has(m.id));
+    const source = pool.length >= 4 ? pool : deck;
     const shuffledPool = [...source].sort(() => Math.random() - 0.5);
     const mission = shuffledPool[0];
     const decoys = shuffledPool.slice(1, 4).map((m) => m.id);
