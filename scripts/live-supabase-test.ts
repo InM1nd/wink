@@ -11,8 +11,11 @@ if (!url || !key) throw new Error('set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const kv = (): KV => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 // separate module instances => separate supabase clients (like two phones)
-const fA: BusFactory = (await import('../src/net/supabaseBus.ts?a')).supabaseBusFactory(url, key);
-const fB: BusFactory = (await import('../src/net/supabaseBus.ts?b')).supabaseBusFactory(url, key);
+// URL specifier: tsc can't resolve `?a` query imports, Node can.
+type BusModule = typeof import('../src/net/supabaseBus.ts');
+const loadBus = (tag: string) => import(new URL(`../src/net/supabaseBus.ts?${tag}`, import.meta.url).href) as Promise<BusModule>;
+const fA: BusFactory = (await loadBus('a')).supabaseBusFactory(url, key);
+const fB: BusFactory = (await loadBus('b')).supabaseBusFactory(url, key);
 const CODE = 'T' + Math.random().toString(36).slice(2, 6).toUpperCase();
 function phone(role: 'host' | 'guest', id: string, name: string, bus: BusFactory) {
   const t = new RealtimeTransport({ role, code: CODE, playerId: id, name, bus, kv: kv() });
@@ -38,5 +41,25 @@ await until(b, (s) => s.view?.game.id === 'sync', 'host state came back to guest
 console.log(`  round trip ${Date.now() - t1} ms`);
 a.t.close(); b.t.close();
 await sleep(500);
+
+// Short invite links (needs supabase/migrations/*_invites.sql applied).
+const { supabaseInviteStore } = await import('../src/net/supabaseInvites.ts');
+const { publishInvite, fetchInvite, saveReply } = await import('../src/invite/store.ts');
+const { emptyInvite, makeReply } = await import('../src/invite/invite.ts');
+const ok = (cond: unknown, label: string) => { console.log(cond ? '  ✓' : '  ✗', label); if (!cond) process.exit(1); };
+const store = supabaseInviteStore(url, key);
+const inv = { ...emptyInvite('Live test'), to: 'Макс', plan: 'Ужин вдвоём', emoji: '🍷', date: '2026-12-31', time: '20:00' };
+const pub = await publishInvite(store, inv);
+ok(pub.kind === 'short', `create_invite → ${pub.path}${pub.kind === 'long' ? ' (migration not applied?)' : ''}`);
+const code = pub.kind === 'short' ? pub.code : '';
+const got = await fetchInvite(store, code);
+ok(typeof got === 'object' && got.invite.plan === inv.plan && got.reply === null, 'get_invite returns the invite');
+ok(await saveReply(store, code, makeReply({ ...inv, id: code }, 'Макс', 'yes')), 'reply_invite saved');
+const again = await fetchInvite(store, code);
+ok(typeof again === 'object' && again.reply?.answer === 'yes', 'reply visible to the sender');
+const rest = await fetch(`${url}/rest/v1/invites?select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+const body = await rest.text();
+ok(!rest.ok || body.trim() === '[]', `anon cannot list invites via REST (HTTP ${rest.status})`);
+
 console.log('LIVE OK');
 process.exit(0);

@@ -17,3 +17,12 @@ export function isOnlineConfigured(): boolean {
 export function getBusFactory(): BusFactory | null {
   return testBus() ?? (url && key ? supabaseBusFactory(url, key) : null);
 }
+
+/** Short invite links. Lazy: supabase-js loads only when an invite is sent or opened. Tests can inject `__CG_TEST_INVITES__`. */
+export async function getInviteStore(): Promise<import('../invite/store.ts').InviteStore | null> {
+  const injected = (globalThis as { __CG_TEST_INVITES__?: import('../invite/store.ts').InviteStore }).__CG_TEST_INVITES__;
+  if (injected) return injected;
+  if (!url || !key) return null;
+  const { supabaseInviteStore } = await import('./supabaseInvites.ts');
+  return supabaseInviteStore(url, key);
+}

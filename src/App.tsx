@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { GameId } from '../shared/types.ts';
 import { LocalTransport, type Transport, type TransportState } from './net/transport.ts';
 import { RealtimeTransport, loadHostedRoom, type KV } from './net/realtime.ts';
@@ -11,7 +11,19 @@ import { GameMenu, adultReady } from './screens/GameMenu.tsx';
 import { AdultSetup } from './screens/AdultSetup.tsx';
 import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
-import { Card } from './components/ui.tsx';
+import { Card, Sheet } from './components/ui.tsx';
+import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
+import { InviteBuilder } from './screens/InviteBuilder.tsx';
+import { InviteByCode, InviteView } from './screens/InviteView.tsx';
+import { isShortCode } from './invite/store.ts';
+import { ReplyView } from './screens/InviteReply.tsx';
+import { EveningCard } from './screens/EveningCard.tsx';
+import { summarize } from './games/summaries.ts';
+import { encodeSummary } from './games/summaryCodec.ts';
+import { useT } from './i18n/I18n.tsx';
+import { gameKeys } from './games/registry.ts';
+import { useBackLayer, useScrollTop } from './lib/back.ts';
+import type { RoomState } from '../shared/types.ts';
 
 const browserKV: KV = {
   get: (k) => localStorage.getItem(k),
@@ -24,13 +36,44 @@ const browserKV: KV = {
   },
 };
 
+/** One-phone game survives a reload / the phone killing the tab. */
+const LOCAL_KEY = 'cg:localRoom';
+export function loadLocalRoom(): RoomState | null {
+  try {
+    const raw = localStorage.getItem(LOCAL_KEY);
+    const room = raw ? (JSON.parse(raw) as RoomState) : null;
+    return room && room.code === 'LOCAL' && room.players.length === 2 ? room : null;
+  } catch {
+    return null;
+  }
+}
+const saveLocalRoom = (room: RoomState) => browserKV.set(LOCAL_KEY, JSON.stringify(room));
+
 function codeFromPath(): string | undefined {
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]+)/);
   return m ? normalizeCode(m[1]) : undefined;
 }
 
+function replyFromPath() {
+  const m = location.pathname.match(/^\/a\/([A-Za-z0-9_-]+)/);
+  return m ? decodeReply(m[1]) : null;
+}
+
+/** `/i/<CODE>` = short link (loaded from the server), `/i/<long token>` = self-contained invite. */
+function inviteFromPath(): { code: string } | { invite: Invite } | null {
+  const m = location.pathname.match(/^\/i\/([A-Za-z0-9_-]+)/);
+  if (!m) return null;
+  if (isShortCode(m[1])) return { code: m[1].toUpperCase() };
+  const invite = decodeInvite(m[1]);
+  return invite ? { invite } : null;
+}
+
 export function App() {
+  const { t } = useT();
   const [transport, setTransport] = useState<Transport | null>(null);
+  const [invite, setInvite] = useState(inviteFromPath);
+  const [reply, setReply] = useState(replyFromPath);
+  const [building, setBuilding] = useState<false | { draft?: Partial<Invite>; step?: number }>(false);
   const [homeError, setHomeError] = useState<string>();
   const presetCode = codeFromPath();
 
@@ -41,9 +84,13 @@ export function App() {
 
   function start(c: HomeChoice) {
     setHomeError(undefined);
-    if (c.kind === 'local') return setTransport(new LocalTransport(c.names));
+    if (c.kind === 'local') return setTransport(new LocalTransport(c.names, { persist: saveLocalRoom }));
+    if (c.kind === 'resume') {
+      const saved = loadLocalRoom();
+      return saved && setTransport(new LocalTransport(['', ''], { saved, persist: saveLocalRoom }));
+    }
     const bus = getBusFactory();
-    if (!bus) return setHomeError('Онлайн-режим не настроен. Доступна игра на одном телефоне.');
+    if (!bus) return setHomeError(t('err.offline'));
     const playerId = getPlayerId();
     const code = c.kind === 'join' ? c.code : makeRoomCode();
     // Re-opening a room I host (state saved on this phone) makes me the host again.
@@ -56,10 +103,29 @@ export function App() {
     transport?.close();
     setTransport(null);
     setHomeError(error);
-    history.replaceState(null, '', '/');
+    if (transport instanceof RealtimeTransport) history.replaceState(null, '', '/');
   }
 
-  if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
+  const home = () => (history.replaceState(null, '', '/'), setInvite(null), setReply(null), setBuilding(false));
+  useBackLayer(!!transport, () => leave());
+  useBackLayer(!transport && building !== false, () => setBuilding(false));
+  useScrollTop(`${!!transport}${building !== false}${!!invite}${!!reply}`);
+  if (!transport && building)
+    return (
+      <InviteBuilder
+        from={getName()}
+        draft={building.draft}
+        startStep={building.step}
+        onBack={home}
+        onOpenReply={(r) => (setBuilding(false), setReply(r))}
+      />
+    );
+  if (!transport && reply)
+    return <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding({ draft, step: 3 }))} />;
+  if (!transport && invite) return 'code' in invite ? <InviteByCode code={invite.code} onHome={home} /> : <InviteView inv={invite.invite} onHome={home} />;
+  const saved = !transport ? loadLocalRoom() : null;
+  if (!transport)
+    return <Home resume={saved ? saved.players.map((p) => p.name).join(' & ') : undefined} onInvite={() => setBuilding({})} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
   return <Room transport={transport} onLeave={leave} />;
 }
 
@@ -67,7 +133,9 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [state, setState] = useState<TransportState>({ status: 'connecting', view: null, clockOffset: 0, error: null, waitingForHost: false });
   const [handoffTo, setHandoffTo] = useState<string | null>(null);
   const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
-  const [showRules, setShowRules] = useState(true);
+  const [showRules, setShowRules] = useState(false);
+  const [evening, setEvening] = useState(false);
+  const { t, tl, terr } = useT();
   useEffect(() => transport.subscribe(setState), [transport]);
 
   const room = state.view;
@@ -76,7 +144,21 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const partner = room?.players.find((p) => p.id !== viewer);
   const send = transport.send.bind(transport);
   const gameId = room?.game.id ?? null;
-  useEffect(() => setShowRules(true), [gameId]);
+  // Rules open the first time a game is played on this phone, collapsed afterwards.
+  useEffect(() => {
+    if (!gameId) return;
+    const key = `cg:rulesSeen:${gameId}`;
+    setShowRules(!localStorage.getItem(key));
+    browserKV.set(key, '1');
+  }, [gameId]);
+  useScrollTop(`${gameId}${evening}${adultFor}${handoffTo}`);
+  // Phone back: close the inner screen (18+ setup, evening card, game) before leaving the room.
+  useBackLayer(!!gameId || evening || !!adultFor, () => {
+    if (adultFor) setAdultFor(null);
+    else if (evening) setEvening(false);
+    else if (room?.game.id) exitGameRef.current();
+  });
+  const exitGameRef = useRef(() => {});
 
   const ctx: GameCtx | null = useMemo(() => {
     if (!room || !me || !partner) return null;
@@ -99,9 +181,9 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   if (state.error && (state.error.code === 'room_full' || state.error.code === 'code_taken')) {
     return (
       <div className="screen stack center">
-        <p className="warn">{state.error.message}</p>
+        <p className="warn">{terr(state.error)}</p>
         <button className="btn" onClick={() => onLeave()}>
-          На главную
+          {t('c.home')}
         </button>
       </div>
     );
@@ -109,12 +191,10 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   if (!room || !me)
     return (
       <div className="screen stack center">
-        <p className="muted">Подключаемся к комнате {transport instanceof RealtimeTransport ? transport.code : ''}…</p>
-        {state.waitingForHost && (
-          <p className="muted">Создатель комнаты пока не в сети. Попроси его открыть игру — подключение произойдёт само.</p>
-        )}
+        <p className="muted">{t('room.connecting', { code: transport instanceof RealtimeTransport ? transport.code : '' })}</p>
+        {state.waitingForHost && <p className="muted">{t('room.hostAway')}</p>}
         <button className="btn ghost small" onClick={() => onLeave()}>
-          На главную
+          {t('c.home')}
         </button>
       </div>
     );
@@ -123,16 +203,22 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
     const name = room.players.find((p) => p.id === handoffTo)?.name;
     return (
       <div className="screen handoff">
-        <p>Передай телефон</p>
+        <p>{t('room.passPhone')}</p>
         <h1>{name}</h1>
         <button className="btn" onClick={() => setHandoffTo(null)}>
-          Я — {name}, показать
+          {t('room.iAm', { name: name ?? '' })}
         </button>
       </div>
     );
   }
 
   const game = gameById(room.game.id);
+  // Leaving a game writes its summary to the evening log (same batch, so it lands once).
+  const exitGame = () => {
+    const parts = summarize(room);
+    send({ type: 'batch', actions: [...(parts ? [{ type: 'logGame' as const, result: encodeSummary(parts) }] : []), { type: 'selectGame', gameId: null }] });
+  };
+  exitGameRef.current = exitGame;
   const publicMode = room.settings.publicMode;
   let content;
   if (!ctx) content = <Lobby room={room} />;
@@ -147,43 +233,52 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         }}
       />
     );
+  } else if (!game && evening) {
+    content = <EveningCard room={room} onBack={() => setEvening(false)} />;
   } else if (!game) {
-    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} />;
+    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} onEvening={() => setEvening(true)} />;
   } else if (game.adult && publicMode) {
     content = (
       <Card className="center">
-        <p>🙈 Включён режим «на людях» — игра скрыта.</p>
+        <p>{t('room.publicHidden')}</p>
         <button className="btn" onClick={() => send({ type: 'setSettings', publicMode: false })}>
-          Показать снова
+          {t('room.showAgain')}
         </button>
       </Card>
     );
   } else if (game.adult && !adultReady(room.players)) {
     content = (
       <Card className="center">
-        <p>Для этой игры оба должны подтвердить 18+ и выбрать границы.</p>
+        <p>{t('room.adultNeeded')}</p>
         <button className="btn" onClick={() => setAdultFor(game.id)}>
-          Настроить
+          {t('room.setup')}
         </button>
       </Card>
     );
+  } else if (game.id === 'date') {
+    content = <game.Component />;
   } else {
     content = (
       <>
         <div className="game-head">
           <h2>
-            {game.emoji} {game.title}
+            {game.emoji} {t(gameKeys(game.id).title)}
           </h2>
-          <button className="btn ghost small" onClick={() => setShowRules((s) => !s)}>
-            {showRules ? 'Скрыть правила' : 'Правила'}
+          <button className="icon-btn" onClick={() => setShowRules(true)} aria-label={t('c.rules')}>
+            ?
           </button>
         </div>
         {showRules && (
-          <Card className="rules">
-            <ul>{game.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-          </Card>
+          <Sheet title={t('c.rules')} onClose={() => setShowRules(false)}>
+            <ul className="rules">{tl(gameKeys(game.id).rules).map((r) => <li key={r}>{r}</li>)}</ul>
+            <button className="btn" onClick={() => setShowRules(false)}>
+              {t('c.gotIt')}
+            </button>
+          </Sheet>
         )}
-        <game.Component />
+        <div className="game-body">
+          <game.Component />
+        </div>
       </>
     );
   }
@@ -191,24 +286,38 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="link" onClick={() => (game ? send({ type: 'selectGame', gameId: null }) : onLeave())}>
-          {game ? '← Игры' : '← Выйти'}
+        <button className="back-btn" onClick={() => (adultFor ? setAdultFor(null) : game ? exitGame() : evening ? setEvening(false) : onLeave())}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {game || evening || adultFor ? t('c.games') : t('c.exit')}
         </button>
         <span className="room-code">
-          {transport.local ? 'Один телефон' : room.code}
-          {!transport.local && <i className={`dot ${state.status}`} title={state.status} />}
+          {transport.local ? (
+            <>
+              <span className="muted">{t('room.watching')}</span> {me.name}
+            </>
+          ) : (
+            <>
+              {room.code}
+              <i className={`dot ${state.status}`} aria-label={state.status === 'online' ? t('room.online') : t('room.offline')} />
+            </>
+          )}
         </span>
-        <label className="public-toggle" title="Режим «на людях» скрывает 18+">
-          <input type="checkbox" checked={publicMode} onChange={(e) => send({ type: 'setSettings', publicMode: e.target.checked })} />
+        <button
+          className={`public-toggle${publicMode ? ' on' : ''}`}
+          aria-pressed={publicMode}
+          aria-label={t('room.publicToggle')}
+          onClick={() => send({ type: 'setSettings', publicMode: !publicMode })}
+        >
           🙈
-        </label>
+        </button>
       </header>
-      {state.status !== 'online' && !transport.local && <p className="banner">Нет связи, переподключаемся…</p>}
-      {state.waitingForHost && <p className="banner">{partner?.name ?? 'Создатель комнаты'} не в сети — ждём, игра продолжится сама</p>}
-      {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
-      {state.error && state.error.message && <p className="banner">{state.error.message}</p>}
-      {transport.local && <p className="muted center small-text">Сейчас смотрит: {me.name}</p>}
-      <main className="stack">{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
+      {state.status !== 'online' && !transport.local && <p className="banner">{t('room.reconnecting')}</p>}
+      {state.waitingForHost && <p className="banner">{t('room.waitHost', { name: partner?.name ?? t('room.host') })}</p>}
+      {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{t('room.partnerOffline', { name: partner.name })}</p>}
+      {state.error && state.error.message && <p className="banner">{terr(state.error)}</p>}
+      <main className="stack fade-in" key={gameId ?? 'menu'}>{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
     </div>
   );
 }

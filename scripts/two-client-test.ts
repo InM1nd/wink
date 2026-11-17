@@ -8,6 +8,23 @@ import { MemoryHub } from '../src/net/bus.ts';
 import { RealtimeTransport, type KV } from '../src/net/realtime.ts';
 import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
+import { LocalTransport } from '../src/net/transport.ts';
+import { whoTally } from '../src/games/who/logic.ts';
+import { fetchInvite, isShortCode, memoryInviteStore, publishInvite, saveReply, type InviteStore } from '../src/invite/store.ts';
+import { decodeSummary, encodeSummary } from '../src/games/summaryCodec.ts';
+import { DICTS } from '../src/i18n/ui.ts';
+import { detectLang, fmt, pluralIndex, type L } from '../src/i18n/lang.ts';
+import { SYNC_PENALTIES, SYNC_WORDS } from '../src/content/sync.ts';
+import { MISSIONS } from '../src/content/spy.ts';
+import { WHO_STATEMENTS } from '../src/content/who.ts';
+import { BET_QUESTIONS, FORFEITS } from '../src/content/bets.ts';
+import { DATE_MISSIONS, DATE_QUESTIONS } from '../src/content/date.ts';
+import { WISHES } from '../src/content/wishes.ts';
+import { SERVICES } from '../src/content/auction.ts';
+import { ADULT_TAGS } from '../src/content/types.ts';
+import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS } from '../src/content/invite.ts';
+import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, inviteIcs, makeReply, toBase64Url } from '../src/invite/invite.ts';
+import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
 function check(cond: unknown, label: string) {
@@ -100,6 +117,36 @@ async function main() {
   await a.untilView((v) => v.game.round === 1, 'bets r1');
   check(a.view.scores['chips:pid-bob'] === 13, 'guest action applied by host: chips 10 → 13');
 
+  console.log('Кто из нас?');
+  a.act({ type: 'selectGame', gameId: 'who', phase: 'play', seed: 3, scores: { team: 0 } });
+  await b.untilView((v) => v.game.id === 'who', 'who started');
+  b.act({ type: 'submitSecret', key: 'who:0', value: 'pid-alice' });
+  await a.untilView((v) => v.submitted['who:0']?.length === 1, 'who submitted');
+  check(!JSON.stringify(a.view.mine).includes('who:0') && !a.view.revealed['who:0'], 'pick stays hidden until both answer');
+  a.act({ type: 'submitSecret', key: 'who:0', value: 'pid-alice' });
+  await b.untilView((v) => !!v.revealed['who:0'], 'who reveal');
+  const whoNext: Action = { type: 'batch', if: { gameId: 'who', phase: 'play', round: 0 }, actions: [{ type: 'addScore', key: 'team', delta: 1 }, { type: 'patchGame', round: 1 }] };
+  a.act(whoNext);
+  b.act(whoNext);
+  await b.untilView((v) => v.game.round === 1, 'who r1');
+  await sleep(100);
+  check(b.view.scores.team === 1 && whoTally(b.view)['pid-alice'] === 2, 'agreement scored once from both phones, tally counts picks');
+
+  console.log('Итоги вечера');
+  b.act({ type: 'logGame', result: 'Согласны в 1 из 1' });
+  b.act({ type: 'logGame', result: 'Согласны в 2 из 2' });
+  b.act({ type: 'selectGame', gameId: null });
+  await a.untilView((v) => v.game.id === null && v.log.length === 1, 'log after exit');
+  check(a.view.log[0].gameId === 'who' && a.view.log[0].result === 'Согласны в 2 из 2', 'leaving a game logs it once (same game updates its line)');
+  b.act({ type: 'logGame', result: 'nothing selected' });
+  await sleep(100);
+  check(b.view.log.length === 1, 'logGame without an active game is ignored');
+  a.act({ type: 'selectGame', gameId: 'who', phase: 'play', seed: 4, scores: { team: 0 } });
+  a.act({ type: 'logGame', result: 'x'.repeat(800) });
+  a.act({ type: 'selectGame', gameId: null });
+  await b.untilView((v) => v.log.length === 2 && v.game.id === null, 'second log');
+  check(b.view.log[1].result.length === 300, 'evening log survives game switches, entries capped');
+
   console.log('Желания вслепую (18+)');
   a.act({ type: 'setProfile', ageOk: true, blocked: ['bold'] });
   b.act({ type: 'setProfile', ageOk: true, blocked: [] });
@@ -163,6 +210,125 @@ async function main() {
   await b.untilView((v) => v.game.data.whileHostAway === true, 'queued action applied after host return', 3000);
   check(a.view.game.id === 'spy' && a.view.revealed['spy:pid-alice:1'] !== undefined, 'host resumed saved state from storage');
   check(!b.st.waitingForHost && b.st.status === 'online', 'guest action queued while host away was applied after return');
+
+  console.log('Вечер на двоих');
+  a.act({ type: 'selectGame', gameId: null });
+  const dateSeed = 101;
+  a.act(startDate(dateSeed));
+  await b.untilView((v) => v.game.id === 'date', 'date started');
+  const missionKey = dateSecretKey(dateSeed, 'mission');
+  const quickKey = dateSecretKey(dateSeed, 'quick');
+  const alice = a.t.viewer();
+  const bob = b.t.viewer();
+  const aliceMission = dateMissionIndex(true, 7);
+  const bobMission = dateMissionIndex(false, 7);
+  a.act(saveDateSecret(a.view, alice, 'mission', aliceMission));
+  await b.untilView((v) => v.submitted[missionKey]?.includes(alice), 'host mission sealed');
+  check(aliceMission !== bobMission && !b.view.mine[missionKey] && !b.view.revealed[missionKey], 'guest cannot see the host mission before reveal');
+  check(revealDateMissions(b.view) === null, 'both players must open or skip before revealing');
+  b.act(saveDateSecret(b.view, bob, 'quick', 2));
+  await a.untilView((v) => v.submitted[quickKey]?.includes(bob), 'prediction sealed');
+  check(!a.view.revealed[quickKey] && !(quickKey in a.view.mine), 'prediction stays hidden until both answer');
+  a.act(saveDateSecret(a.view, alice, 'quick', 1));
+  await b.untilView((v) => v.revealed[quickKey]?.kind === 'all', 'quick reveal');
+  check(b.view.revealed[quickKey].kind === 'all' && b.view.revealed[quickKey].values[alice] === 1
+    && b.view.revealed[quickKey].values[bob] === 2 && !b.view.revealed[missionKey], 'quick reveal preserves the sealed mission');
+  b.act(saveDateSecret(b.view, bob, 'mission', bobMission));
+  await a.untilView((v) => v.submitted[missionKey]?.includes(bob), 'second mission sealed');
+  check(a.view.mine[missionKey] === aliceMission && !a.view.revealed[missionKey], 'host screen keeps its own mission separate');
+  a.act(revealDateMissions(a.view)!);
+  await b.untilView((v) => v.revealed[missionKey]?.kind === 'all', 'missions revealed');
+  check(b.view.revealed[missionKey].kind === 'all' && b.view.revealed[missionKey].values[alice] === aliceMission
+    && b.view.revealed[missionKey].values[bob] === bobMission, 'both mission cards appear together');
+
+  const local = new LocalTransport(['Алиса', 'Борис']);
+  let localView!: RoomView;
+  local.subscribe((state) => { localView = state.view!; });
+  local.send(startDate(dateSeed));
+  local.send(saveDateSecret(localView, local.viewer(), 'mission', aliceMission));
+  const staleChoice = saveDateSecret(localView, local.viewer(), 'quick', 0);
+  local.switchViewer();
+  check(!(missionKey in localView.mine), 'passing the phone hides the first player’s mission');
+  local.send(saveDateSecret(localView, local.viewer(), 'mission', null));
+  local.send(revealDateMissions(localView)!);
+  check(localView.revealed[missionKey]?.kind === 'all' && localView.revealed[missionKey].values.p2 === null, 'skipping a mission allows the other mission to be revealed');
+  local.send({ type: 'selectGame', gameId: null });
+  local.send(startDate(dateSeed + 1));
+  local.send(staleChoice);
+  check(!(quickKey in localView.mine) && !(quickKey in localView.submitted), 'a choice from an earlier session cannot alter the new game');
+
+  console.log('Приглашение на свидание');
+  const inv = { ...emptyInvite('Аня'), to: 'Макс', plan: 'Ужин вдвоём', emoji: '🍷', place: 'Кафе «Ёлка», ул. Мира 1', date: '2026-11-21', time: '19:30', note: 'Жду 💖' };
+  const data = encodeInvite(inv);
+  check(/^[A-Za-z0-9_-]+$/.test(data), 'invite packs into a URL-safe token');
+  check(JSON.stringify(decodeInvite(data)) === JSON.stringify(inv), 'invite survives the link round trip (Cyrillic, emoji, quotes)');
+  check(decodeInvite('%%%') === null && decodeInvite(encodeInvite({ ...inv, plan: '' })) === null, 'broken or empty invites are rejected');
+  const tampered = decodeInvite(encodeInvite({ ...inv, note: 'x'.repeat(5000), date: 'tomorrow' }))!;
+  check(tampered.note.length === 240 && tampered.date === '', 'oversized or malformed fields are trimmed');
+  const oldLink = toBase64Url(JSON.stringify(['Аня', 'Макс', 'Кино', '🎬', '', '', '', '', '']));
+  check(decodeInvite(oldLink)?.plan === 'Кино' && decodeInvite(oldLink)?.id === '', 'invite links from before ids still open');
+  const withId = { ...inv, id: 'a1b2c3d4' };
+  const later = makeReply(withId, 'Макс', 'later', { newDate: '2026-11-22', newTime: '18:00', note: 'В субботу не могу — давай в воскресенье «Ёлка»?' });
+  const back = decodeReply(encodeReply(later));
+  check(JSON.stringify(back) === JSON.stringify(later) && back?.id === 'a1b2c3d4' && back.to === 'Аня', 'reply round trip keeps proposal, note and invite id');
+  check(makeReply(withId, 'Макс', 'yes', { newDate: '2026-11-22' }).newDate === '', '"yes" reply carries no proposed date');
+  check(decodeReply(encodeReply({ ...later, answer: 'maybe' as 'yes' })) === null && decodeReply('%%') === null, 'unknown answer or broken reply link is rejected');
+  check(inviteIcs(inv)?.includes('DTSTART:20261121T193000') === true && inviteIcs({ ...inv, date: '' }) === null, 'calendar file uses the invite date and time');
+
+  console.log('Короткие ссылки на приглашения');
+  const store = memoryInviteStore();
+  const shortPub = await publishInvite(store, { ...inv, id: 'local123' });
+  check(shortPub.kind === 'short' && /^\/i\/[A-HJ-NP-Z2-9]{8}$/.test(shortPub.path), `short link when the store works (${shortPub.path})`);
+  const code = shortPub.kind === 'short' ? shortPub.code : '';
+  check(isShortCode(code) && !isShortCode(encodeInvite(inv)) && !isShortCode('ABCDEF01'), 'short codes and long tokens are told apart (no 0/O/1/I)');
+  const broken: InviteStore = { create: () => Promise.reject(new Error('down')), get: () => Promise.reject(new Error('down')), reply: () => Promise.reject(new Error('down')) };
+  const hanging: InviteStore = { create: () => new Promise(() => {}), get: () => new Promise(() => {}), reply: () => new Promise(() => {}) };
+  const fb1 = await publishInvite(broken, inv);
+  const fb2 = await publishInvite(null, inv);
+  check(fb1.kind === 'long' && fb2.kind === 'long' && decodeInvite(fb1.path.slice(3))?.plan === inv.plan, 'store down or not configured → self-contained long link');
+  const t0 = Date.now();
+  const fb3 = await publishInvite(hanging, inv);
+  check(fb3.kind === 'long' && Date.now() - t0 < 4000, 'a hanging store times out into the long link (send never hangs)');
+  const loaded = await fetchInvite(store, code.toLowerCase());
+  check(typeof loaded === 'object' && loaded.invite.plan === inv.plan && loaded.invite.id === code && loaded.reply === null, 'invite loads by code (case-insensitive), id = code');
+  store.rows.set('ZZZZZZZZ', { payload: { from: 'X'.repeat(500), plan: 'Hack', date: 'DROP TABLE', note: 7 }, reply: { answer: 'pwned' } });
+  const evil = await fetchInvite(store, 'ZZZZZZZZ');
+  check(typeof evil === 'object' && evil.invite.from.length === 24 && evil.invite.date === '' && evil.invite.note === '' && evil.reply === null, 'tampered server payload is cleaned like a link');
+  check((await fetchInvite(store, 'QQQQQQQQ')) === 'missing' && (await fetchInvite(null, code)) === 'offline' && (await fetchInvite(broken, code)) === 'offline', 'missing vs offline');
+  const yes = makeReply({ ...inv, id: code }, 'Макс', 'yes', { note: 'Ура!' });
+  check((await saveReply(store, code, yes)) && !(await saveReply(store, 'QQQQQQQQ', yes)) && !(await saveReply(broken, code, yes)), 'reply saved for a real code only');
+  const after = await fetchInvite(store, code);
+  check(typeof after === 'object' && after.reply?.answer === 'yes' && after.reply.note === 'Ура!', 'sender sees the reply on the next fetch');
+
+  console.log('Языки / Мови / Languages');
+  const texts: L[] = [
+    ...SYNC_WORDS, ...SYNC_PENALTIES, ...WHO_STATEMENTS, ...FORFEITS, ...DATE_MISSIONS,
+    ...MISSIONS.map((m) => m.text), ...WISHES.map((w) => w.text), ...SERVICES.map((s) => s.text),
+    ...BET_QUESTIONS.flatMap((q) => [q.q, ...q.options]), ...DATE_QUESTIONS.flatMap((q) => [q.prompt, ...q.options]),
+    ...ADULT_TAGS.flatMap((t) => [t.label, t.hint]), ...INVITE_PLANS.map((p) => p.label), ...INVITE_DRESS, ...INVITE_NOTES,
+  ];
+  const missing = texts.filter((t) => !t.ru.trim() || !t.uk.trim() || !t.en.trim());
+  check(missing.length === 0, `every content card has ru/uk/en text (${texts.length} texts)`);
+  check(texts.every((t) => !/[А-Яа-яЁёІіЇїЄєҐґ]/.test(t.en)), 'English content has no Cyrillic left over');
+  const keys = Object.keys(DICTS.ru);
+  const emptyUi = (['uk', 'en'] as const).flatMap((l) => keys.filter((k) => {
+    const v = DICTS[l][k as keyof typeof DICTS.ru];
+    return typeof v === 'string' ? !v.trim() : v.some((x) => !x.trim());
+  }));
+  check(emptyUi.length === 0, `UI dictionary complete in all languages (${keys.length} keys)`);
+  const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  const badParams = keys.filter((k) => {
+    const v = DICTS.ru[k as keyof typeof DICTS.ru];
+    return typeof v === 'string' && (['uk', 'en'] as const).some((l) => placeholders(DICTS[l][k as keyof typeof DICTS.ru] as string) !== placeholders(v));
+  });
+  check(badParams.length === 0, `translations keep the same {placeholders}${badParams.length ? ': ' + badParams.join(', ') : ''}`);
+  check([1, 2, 5, 21].map((n) => pluralIndex('ru', n)).join() === '0,1,2,0' && [1, 3, 11].map((n) => pluralIndex('uk', n)).join() === '0,1,2' && [1, 2].map((n) => pluralIndex('en', n)).join() === '0,2', 'plural forms per language');
+  check(detectLang(['uk-UA']) === 'uk' && detectLang(['be']) === 'ru' && detectLang(['de-DE', 'en-US']) === 'en' && detectLang(['fr']) === 'en', 'default language from the browser');
+  check(fmt('{a} & {b}', { a: 'Аня', b: 'Max' }) === 'Аня & Max', 'message params');
+  const parts = encodeSummary([['sum.who', { n: 3, total: 5, name: 'Аня' }]]);
+  check(decodeSummary(parts)?.[0][0] === 'sum.who' && decodeSummary('Старая запись') === null, 'evening log stores keys (each phone translates), old plain text still readable');
+  const wire = JSON.stringify({ data: a.view.game.data, log: a.view.log.map((e) => e.result).filter((r) => decodeSummary(r)) });
+  check(!/Согласны|Agreed|Згодні|Победа|Winner/.test(wire), 'no translated UI text in shared room state');
 
   a.t.close();
   b.t.close();

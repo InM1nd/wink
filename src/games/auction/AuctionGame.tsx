@@ -4,6 +4,7 @@ import { SERVICES } from '../../content/auction.ts';
 import { allowedItems } from '../../content/types.ts';
 import { shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
+import { useT } from '../../i18n/I18n.tsx';
 import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
 
 export const AUCTION_LOTS = 8;
@@ -16,6 +17,7 @@ const serviceById = new Map(SERVICES.map((s) => [s.id, s]));
 
 export function AuctionGame() {
   const { room, me, partner, send } = useGame();
+  const { t, tr } = useT();
   const r = room.game.round;
   const deck = useMemo(() => shuffled(allowedItems(SERVICES, room.blockedTags), room.game.seed), [room.blockedTags, room.game.seed]);
   const lots = Math.min(AUCTION_LOTS, deck.length);
@@ -44,21 +46,21 @@ export function AuctionGame() {
         <Scores items={scoreItems} />
         {[me.id, partner.id].map((pid) => (
           <Card key={pid}>
-            <h3>{name(pid)} получает</h3>
+            <h3>{t('auc.gets', { name: name(pid) })}</h3>
             {forPid(pid).length === 0 ? (
-              <p className="muted">Ничего — копил(а) на потом 😄</p>
+              <p className="muted">{t('auc.nothing')}</p>
             ) : (
               <ul className="list">
                 {forPid(pid).map((x) => (
                   <li key={x.r}>
-                    {serviceById.get(x.won.lot)?.text} <span className="muted">— от {name(pid === me.id ? partner.id : me.id)}, {x.won.price} 💰</span>
+                    {tr(serviceById.get(x.won.lot)?.text ?? { ru: '', uk: '', en: '' })} <span className="muted">{t('auc.from', { name: name(pid === me.id ? partner.id : me.id), n: x.won.price })}</span>
                   </li>
                 ))}
               </ul>
             )}
           </Card>
         ))}
-        <p className="muted center">Всё — в рамках ваших границ. Любой пункт можно отменить словом «стоп».</p>
+        <p className="muted center">{t('auc.stop')}</p>
       </div>
     );
   }
@@ -90,10 +92,10 @@ export function AuctionGame() {
     const b = values[partner.id]?.bid ?? 0;
     const text =
       a === 0 && b === 0
-        ? 'Никто не захотел — лот уходит в архив'
+        ? t('auc.none')
         : a === b
-          ? `Ничья по ${a} 💰 — получаете оба!`
-          : `${a > b ? me.name : partner.name} выигрывает за ${Math.max(a, b)} 💰`;
+          ? t('auc.tie', { n: a })
+          : t('auc.wins', { name: a > b ? me.name : partner.name, n: Math.max(a, b) });
     body = (
       <Card className="center">
         <div className="pair">
@@ -108,7 +110,7 @@ export function AuctionGame() {
         </div>
         <p className="ok big">{text}</p>
         <button className="btn" onClick={() => next()}>
-          {r + 1 >= lots ? 'Итоги' : 'Следующий лот'}
+          {r + 1 >= lots ? t('c.results') : t('auc.nextLot')}
         </button>
       </Card>
     );
@@ -117,13 +119,13 @@ export function AuctionGame() {
   } else {
     body = (
       <Card>
-        <p className="muted">Ставка втайне. Больше ставка — лот твой: {partner.name} выполняет его для тебя.</p>
+        <p className="muted">{t('auc.secret', { name: partner.name })}</p>
         <div className="bid">
           <input type="range" min={0} max={myBudget} value={bid} onChange={(e) => setBid(Number(e.target.value))} />
           <b>{bid} 💰</b>
         </div>
         <button className="btn" onClick={() => send({ type: 'submitSecret', key, value: { bid: Math.min(bid, myBudget) } })}>
-          Сделать ставку
+          {t('auc.bid')}
         </button>
       </Card>
     );
@@ -131,13 +133,13 @@ export function AuctionGame() {
 
   return (
     <div className="stack">
-      <Scores items={[...scoreItems, { label: 'Лот', value: `${r + 1}/${lots}` }]} />
+      <Scores items={[...scoreItems, { label: t('auc.lot'), value: `${r + 1}/${lots}` }]} />
       <Card className="center">
-        <p className="muted">Лот №{r + 1}</p>
-        <h2>{lot.text}</h2>
+        <p className="muted">{t('auc.lotN', { n: r + 1 })}</p>
+        <h2>{tr(lot.text)}</h2>
       </Card>
       {body}
-      {!values && <SkipButton label="Пропустить лот" onClick={() => next(true)} />}
+      {!values && <SkipButton label={t('auc.skip')} onClick={() => next(true)} />}
       <HandoffHint />
     </div>
   );

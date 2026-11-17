@@ -3,11 +3,8 @@ import type { Action, GameId, RoomView } from '../../shared/types.ts';
 
 export interface GameDef {
   id: GameId;
-  title: string;
+  /** Title, short line and rules live in the UI dictionary under `g.<id>.*`. */
   emoji: string;
-  short: string;
-  /** Rules shown before the game. */
-  rules: string[];
   adult: boolean;
   /** Builds the action that starts the game (selectGame + optional timers). */
   start: (room: RoomView) => Action;

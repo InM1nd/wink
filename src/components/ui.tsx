@@ -1,6 +1,9 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { useGame } from '../games/engine.tsx';
+import { useT } from '../i18n/I18n.tsx';
+import { useBackLayer } from '../lib/back.ts';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`card ${className}`}>{children}</div>;
@@ -9,11 +12,12 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 /** Shown after I submitted a secret answer and the partner has not yet. */
 export function WaitingForPartner({ text }: { text?: string }) {
   const { partner, local } = useGame();
+  const { t } = useT();
   return (
     <Card className="center">
-      <p className="muted">{text ?? `Ответ принят. Ждём, пока ответит ${partner.name}…`}</p>
-      {local && <p>Теперь передай телефон кнопкой ниже 👇</p>}
-      {!local && !partner.connected && <p className="warn">{partner.name} сейчас не в сети</p>}
+      <p className="muted">{text ?? t('ui.waiting', { name: partner.name })}</p>
+      {local && <p>{t('ui.passNow')}</p>}
+      {!local && !partner.connected && <p className="warn">{t('ui.partnerOffline', { name: partner.name })}</p>}
     </Card>
   );
 }
@@ -21,10 +25,11 @@ export function WaitingForPartner({ text }: { text?: string }) {
 /** Lets the current player hand the phone over in single-phone mode. */
 export function HandoffHint() {
   const { partner, local, handoff } = useGame();
+  const { t } = useT();
   if (!local) return null;
   return (
     <button className="btn ghost" onClick={handoff}>
-      Передать телефон → {partner.name}
+      {t('ui.handoff', { name: partner.name })}
     </button>
   );
 }
@@ -43,9 +48,10 @@ export function Scores({ items }: { items: { label: string; value: number | stri
 }
 
 export function Countdown({ ms, total }: { ms: number; total: number }) {
+  const { t } = useT();
   const pct = total > 0 ? Math.max(0, Math.min(100, (ms / total) * 100)) : 0;
   return (
-    <div className="countdown" aria-label={`Осталось ${Math.ceil(ms / 1000)} сек`}>
+    <div className={`countdown${ms > 0 && ms <= 5000 ? ' hurry' : ''}`} aria-label={t('ui.secondsLeft', { n: Math.ceil(ms / 1000) })}>
       <div className="countdown-bar" style={{ width: `${pct}%` }} />
       <span>{Math.ceil(ms / 1000)}</span>
     </div>
@@ -60,10 +66,75 @@ export function QrCode({ text, size = 220 }: { text: string; size?: number }) {
   return src ? <img className="qr" src={src} width={size} height={size} alt={`QR: ${text}`} /> : <div className="qr" style={{ width: size, height: size }} />;
 }
 
-export function SkipButton({ onClick, label = 'Пропустить' }: { onClick: () => void; label?: string }) {
+export function SkipButton({ onClick, label }: { onClick: () => void; label?: string }) {
+  const { t } = useT();
   return (
     <button className="btn ghost small" onClick={onClick}>
-      {label} <span className="muted">(без штрафа)</span>
+      {label ?? t('c.skip')} <span className="muted">{t('c.noPenalty')}</span>
     </button>
+  );
+}
+
+/** Short vibration on phones that support it (Android; iOS Safari ignores it). */
+export function buzz(pattern: number | number[] = 30) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* not allowed */
+  }
+}
+
+const BURST_GLYPHS = ['❤️', '✨', '💖', '🥂', '💫', '💋'];
+
+/** Hearts and sparks fly out once when mounted (e.g. on a match). Remount with a new `key` to replay. */
+export function Burst({ count = 26 }: { count?: number }) {
+  const [parts] = useState(() =>
+    Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = 140 + Math.random() * 180;
+      return {
+        g: BURST_GLYPHS[i % BURST_GLYPHS.length],
+        style: {
+          '--x': `${Math.cos(angle) * dist}px`,
+          '--y': `${Math.sin(angle) * dist - 80}px`,
+          '--r': `${Math.random() * 120 - 60}deg`,
+          '--s': `${18 + Math.random() * 18}px`,
+          '--d': `${Math.random() * 160}ms`,
+        } as CSSProperties,
+      };
+    }),
+  );
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    buzz([20, 40, 20]);
+    const t = setTimeout(() => setDone(true), 1700);
+    return () => clearTimeout(t);
+  }, []);
+  if (done) return null;
+  // Portal: an animated (transformed) ancestor would otherwise trap the fixed overlay inside itself.
+  return createPortal(
+    <div className="burst" aria-hidden="true">
+      {parts.map((p, i) => (
+        <i key={i} style={p.style}>
+          {p.g}
+        </i>
+      ))}
+    </div>,
+    document.body,
+  );
+}
+
+/** Bottom sheet over the screen (rules, details). Back button and backdrop tap close it. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useBackLayer(true, onClose);
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <span className="sheet-grip" aria-hidden="true" />
+        <h3>{title}</h3>
+        {children}
+      </div>
+    </div>,
+    document.body,
   );
 }

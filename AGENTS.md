@@ -1,10 +1,10 @@
 # AGENTS.md — rules for AI coding agents (Codex, Claude Code, …)
 
-Mobile web party games for couples ("Wink — игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
+Mobile web party games for couples ("Wink — игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (written in Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
 
 ## Stack
 - Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`. Static hosting on Vercel (`vercel.json` rewrites everything to `index.html` so `/r/CODE` works).
-- Realtime: Supabase Realtime (supabase-js v2) Broadcast + Presence on channel `room:<CODE>`. No database tables, no own server.
+- Realtime: Supabase Realtime (supabase-js v2) Broadcast + Presence on channel `room:<CODE>`. No own server. One database table, `invites` (short invite links, approved by the owner): see `supabase/migrations/`.
 - Authority: the phone that created the room (host) runs `shared/room.ts`; guests send actions, host sends each guest its own projected view.
 - Shared: `shared/` must stay free of DOM and Node APIs. Scripts/tests run on Node ≥ 22.18 via native type stripping.
 - Runtime deps: `react`, `react-dom`, `@supabase/supabase-js` (lazy-loaded), `qrcode`. That's it.
@@ -18,11 +18,17 @@ src/net/bus.ts         Bus interface (broadcast + presence) and MemoryHub (in-me
 src/net/supabaseBus.ts Bus over Supabase Realtime
 src/net/realtime.ts    RealtimeTransport: host authority / guest client, seq+ack resend, host state persistence
 src/net/transport.ts   Transport interface, LocalTransport (one phone)
-src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS__)
+src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS__) and the lazy invite store (__CG_TEST_INVITES__)
+src/net/supabaseInvites.ts  invite store over Supabase RPCs (own lazy client)
+src/invite/store.ts    short links: publish (short or long fallback), fetch, reply, in-memory fake
+supabase/migrations/   SQL the owner runs once in the Supabase SQL editor
 src/games/engine.tsx   GameContext/useGame + helpers: hasSubmitted, revealedValues, guarded, useTimeLeft
 src/games/registry.ts  list of games (GameDef) — the only place a game is registered
 src/games/<id>/        one folder per game, main component <Name>Game.tsx
-src/content/*.ts       all game texts (Russian), adult items carry a boundary tag
+src/content/*.ts       all game texts, every item in ru/uk/en (`L` = {ru, uk, en}); adult items carry a boundary tag
+src/i18n/lang.ts       Lang type, detectLang, plurals, fmt (pure)
+src/i18n/ui.ts         UI dictionary: `ru` is the source, `uk`/`en` typed against it
+src/i18n/I18n.tsx      I18nProvider, useT() (t, tl, tn, tr, terr, when), LangSwitch
 src/screens/           Home, Lobby, GameMenu, AdultSetup
 src/components/ui.tsx  small shared UI pieces (Card, Scores, Countdown, QrCode, WaitingForPartner, HandoffHint, SkipButton)
 scripts/two-client-test.ts  offline protocol test: host + guest RealtimeTransport over MemoryHub
@@ -52,12 +58,13 @@ npm run check        # typecheck + build + test:e2e
 - All game logic must go through engine actions — no direct socket calls from components.
 - Don't change the wire protocol (`BusMessage` in `shared/types.ts`) without updating `realtime.ts`, the e2e test and SPEC.md together.
 - Never import `supabaseBus.ts` statically from UI code paths other than `config.ts`; the SDK must stay lazy-loaded.
-- Never add a database table or Edge Function unless the owner asks; rooms live on the host phone.
+- Never add a database table or Edge Function unless the owner asks; rooms live on the host phone. The only table is `invites`: RLS on with no policies and no table grants, accessed only via the `create_invite` / `get_invite` / `reply_invite` SECURITY DEFINER RPCs (never add a SELECT policy or Realtime on it — that would let anyone list invites). Treat RPC results as untrusted (`cleanInvite` / `cleanReply`). Invite features must keep working without Supabase (long self-contained link fallback, `src/invite/store.ts`).
 
 ## Engine primitives (see `shared/room.ts`)
 - `selectGame` — start/reset a game (seed, initial `scores`, `phase`). `gameId: null` returns to menu.
 - `patchGame` — set `phase` / `round` / merge flat keys into `game.data` (use keys like `res:<pid>:<n>` so concurrent patches never clobber each other).
 - `submitSecret` — hidden answer. `reveal:'auto'` reveals when both answered (simultaneous reveal); `'manual'` waits for `reveal`; `match:'strict'|'soft'` makes the host reveal only matching keys.
+- `logGame` — upsert the current game's one-line public summary into `room.log` (the evening log, not reset by `selectGame`). Sent with `selectGame null` on «← Игры»; text comes from `src/games/summaries.ts` (counts and names only).
 - `reveal`, `startTimer` (host-clock `endsAt`; guests correct with `now` from each view), `addScore`.
 - `batch` with guard `if: {gameId, phase, round, absent}` — atomic; use the `guarded(room, actions)` helper for every "Дальше" so double taps on two phones apply once.
 - Determinism: derive decks/penalties from `room.game.seed` (`shuffled`, `pick` in `src/lib/random.ts`), never from `Math.random()` at render time.
@@ -65,15 +72,19 @@ npm run check        # typecheck + build + test:e2e
 
 ## How to add a new game
 1. Add the id to `GameId` in `shared/types.ts`.
-2. Put texts in `src/content/<game>.ts` (Russian, ≥ 20 items; adult items use `AdultItem` with a tag).
+2. Put texts in `src/content/<game>.ts` (≥ 20 items, each with ru/uk/en; adult items use `AdultItem` with a tag).
 3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting).
-4. Register it in `src/games/registry.ts` with `title`, `emoji`, `short`, `rules` (Russian), `adult`, `start(room)`.
+4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `start(room)`; add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`.
 5. Document rules/phases/data keys in `design/SPEC.md`.
 6. Extend `scripts/two-client-test.ts` with at least one full round of the new game.
 
 ## Language & content
-- All user-facing text is **Russian**, informal «ты», gender-neutral forms like «готов(а)» when the gender is unknown. Code, identifiers and comments are English.
-- Content lives only in `src/content/`; don't hardcode game texts in components (UI labels are fine).
+- The app speaks **Ukrainian, Russian and English**; the player picks the language (Home and the game menu), default from the browser. Code, identifiers and comments are English.
+- UI labels go through `useT().t('key')` (dictionary in `src/i18n/ui.ts`); never hardcode user-facing strings in components. tsc fails if a key is missing in `uk`/`en`; the e2e test also checks placeholders match.
+- Content lives only in `src/content/`, every item as `{ ru, uk, en }` in the same order, rendered with `tr()`. Decks are picked by seed + index, so two phones in different languages stay in sync.
+- **Never put translated text into shared room state.** Store ids, indices and dictionary keys + params (see `summaryCodec.ts` for the evening log); each phone renders in its own language. Engine errors are mapped by `code` on the client.
+- Informal «ти/ты», gender-neutral forms like «готов(а)» / «готовий(а)» when the gender is unknown; plain friendly English.
+- Pure modules (`shared/`, `src/content/`, `*/logic.ts`, `src/invite/invite.ts`) must not read the current language — pass locale/labels in as parameters.
 
 ## 18+ content rules
 - Tasteful and non-explicit: no anatomy, no graphic descriptions; every card must be OK to read aloud. Suggest, don't describe.

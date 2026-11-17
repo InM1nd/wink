@@ -46,11 +46,18 @@ export class LocalTransport extends BaseTransport implements Transport {
   private current: PlayerId;
   readonly ids: [PlayerId, PlayerId] = ['p1', 'p2'];
 
-  constructor(names: [string, string]) {
+  /** `saved` resumes a game (e.g. after the phone killed the tab); `persist` is called after every change. */
+  private persist?: (room: RoomState) => void;
+
+  constructor(names: [string, string], opts: { saved?: RoomState; persist?: (room: RoomState) => void } = {}) {
     super();
     const now = Date.now();
-    this.room = createRoom('LOCAL', 'p1', names[0], now);
-    joinRoom(this.room, 'p2', names[1], now);
+    if (opts.saved) this.room = opts.saved;
+    else {
+      this.room = createRoom('LOCAL', 'p1', names[0], now);
+      joinRoom(this.room, 'p2', names[1], now);
+    }
+    this.persist = opts.persist;
     this.current = 'p1';
     this.publish();
   }
@@ -65,6 +72,7 @@ export class LocalTransport extends BaseTransport implements Transport {
   }
 
   private publish() {
+    this.persist?.(this.room);
     this.emit({ status: 'online', view: projectRoom(this.room, this.current), clockOffset: 0 });
   }
 

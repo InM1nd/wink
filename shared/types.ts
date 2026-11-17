@@ -1,6 +1,6 @@
 export type PlayerId = string;
 
-export type GameId = 'spy' | 'sync' | 'bets' | 'wishes' | 'auction';
+export type GameId = 'spy' | 'sync' | 'bets' | 'who' | 'wishes' | 'auction' | 'date';
 
 export interface Player {
   id: PlayerId;
@@ -19,6 +19,15 @@ export interface GameState {
   seed: number;
   /** Public game data. Flat keys (e.g. `cur:<pid>`) so concurrent patches do not clobber each other. */
   data: Record<string, unknown>;
+}
+
+/** One finished (or left) game in the evening log. Survives `selectGame`. */
+export interface EveningEntry {
+  seed: number;
+  gameId: GameId;
+  /** Short public summary, e.g. "6 совпадений из 8". */
+  result: string;
+  at: number;
 }
 
 export interface Timer {
@@ -57,6 +66,8 @@ export interface RoomState {
   secretModes: Record<string, SecretMode>;
   revealed: Record<string, RevealResult>;
   timers: Record<string, Timer>;
+  /** Evening log; optional because rooms saved before it existed lack it. */
+  log?: EveningEntry[];
 }
 
 /** What a single player is allowed to see. */
@@ -74,6 +85,7 @@ export interface RoomView {
   mine: Record<string, unknown>;
   revealed: Record<string, RevealResult>;
   timers: Record<string, Timer>;
+  log: EveningEntry[];
   myBlocked: string[];
   /** Union of everyone's blocked tags (who blocked what stays hidden). */
   blockedTags: string[];
@@ -82,6 +94,7 @@ export interface RoomView {
 export interface Guard {
   phase?: string;
   round?: number;
+  seed?: number;
   gameId?: GameId | null;
   /** game.data keys that must NOT exist yet. */
   absent?: string[];
@@ -103,6 +116,8 @@ export type Action =
   | { type: 'reveal'; key: string }
   | { type: 'startTimer'; key: string; ms: number }
   | { type: 'addScore'; key: string; delta: number }
+  /** Upserts the current game's summary into the evening log (keyed by game seed). */
+  | { type: 'logGame'; result: string }
   | { type: 'batch'; if?: Guard; actions: Action[] };
 
 /**

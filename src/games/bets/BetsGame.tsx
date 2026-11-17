@@ -3,7 +3,8 @@ import type { Action, PlayerId } from '../../../shared/types.ts';
 import { BET_QUESTIONS, FORFEITS } from '../../content/bets.ts';
 import { pick, shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
-import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
+import { useT } from '../../i18n/I18n.tsx';
+import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner, Burst } from '../../components/ui.tsx';
 
 export const BET_ROUNDS = 10;
 export const START_CHIPS = 10;
@@ -16,6 +17,7 @@ type Prediction = { guess: number; bet: number };
 
 export function BetsGame() {
   const { room, me, partner, send } = useGame();
+  const { t, tr } = useT();
   const r = room.game.round;
   const key = betKey(r);
   const subjectId = room.players[r % 2].id;
@@ -45,8 +47,8 @@ export function BetsGame() {
       <div className="stack">
         <Scores items={scoreItems} />
         <Card className="center">
-          <h2>{mine === theirs ? 'Ничья!' : `Победа: ${mine > theirs ? me.name : partner.name} 🏆`}</h2>
-          <p>Проигравший выбирает, кто платит за такси 😉</p>
+          <h2>{mine === theirs ? t('bets.tie') : t('bets.win', { name: mine > theirs ? me.name : partner.name })}</h2>
+          <p>{t('bets.taxi')}</p>
         </Card>
       </div>
     );
@@ -82,20 +84,21 @@ export function BetsGame() {
     const loser = room.players.find((p) => p.id === loserId)!;
     const predictor = room.players.find((p) => p.id === predictorId)!;
     body = (
-      <Card className="center">
+      <Card className="center reveal-in">
+        {right && <Burst key={r} />}
         <p>
-          {subject.name} ответил(а): <b>{q.options[ans.answer]}</b>
+          {t('bets.answered', { name: subject.name })} <b>{tr(q.options[ans.answer])}</b>
         </p>
         <p>
-          {predictor.name} ставил(а) {pred.bet} 🪙 на: <b>{q.options[pred.guess]}</b>
+          {t('bets.bet', { name: predictor.name, n: pred.bet })} <b>{tr(q.options[pred.guess])}</b>
         </p>
-        <p className={right ? 'ok big' : 'warn big'}>{right ? `Угадано! +${pred.bet} 🪙` : `Мимо! −${pred.bet} 🪙`}</p>
-        <p className="muted">Фант для {loser.name}:</p>
-        <p className="task">{pick(FORFEITS, room.game.seed, r)}</p>
+        <p className={right ? 'ok big' : 'warn big'}>{t(right ? 'bets.right' : 'bets.wrong', { n: pred.bet })}</p>
+        <p className="muted">{t('bets.forfeitFor', { name: loser.name })}</p>
+        <p className="task">{tr(pick(FORFEITS, room.game.seed, r))}</p>
         <button className="btn" onClick={() => next()}>
-          Дальше
+          {t('c.next')}
         </button>
-        <SkipButton label="Пропустить фант" onClick={() => next()} />
+        <SkipButton label={t('bets.skipForfeit')} onClick={() => next()} />
       </Card>
     );
   } else if (submitted) {
@@ -103,16 +106,16 @@ export function BetsGame() {
   } else if (iAmSubject) {
     body = (
       <Card>
-        <p className="muted">Ответь честно про себя — {partner.name} не увидит, пока оба не ответите.</p>
+        <p className="muted">{t('bets.honest', { name: partner.name })}</p>
         <div className="stack">
           {q.options.map((o, i) => (
-            <button key={o} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
-              {o}
+            <button key={i} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
+              {tr(o)}
             </button>
           ))}
         </div>
         <button className="btn" disabled={choice === null} onClick={() => send({ type: 'submitSecret', key, value: { answer: choice } })}>
-          Ответить
+          {t('bets.answer')}
         </button>
       </Card>
     );
@@ -120,16 +123,16 @@ export function BetsGame() {
     const maxBet = Math.max(1, Math.min(MAX_BET, myChips));
     body = (
       <Card>
-        <p className="muted">Угадай, что ответит {subject.name}, и поставь фишки.</p>
+        <p className="muted">{t('bets.guess', { name: subject.name })}</p>
         <div className="stack">
           {q.options.map((o, i) => (
-            <button key={o} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
-              {o}
+            <button key={i} className={`btn option ${choice === i ? 'selected' : ''}`} onClick={() => setChoice(i)}>
+              {tr(o)}
             </button>
           ))}
         </div>
         <div className="row bet">
-          <span>Ставка:</span>
+          <span>{t('bets.stake')}</span>
           {Array.from({ length: maxBet }, (_, i) => i + 1).map((b) => (
             <button key={b} className={`chip ${bet === b ? 'selected' : ''}`} onClick={() => setBet(b)}>
               {b} 🪙
@@ -141,7 +144,7 @@ export function BetsGame() {
           disabled={choice === null}
           onClick={() => send({ type: 'submitSecret', key, value: { guess: choice, bet: Math.min(bet, maxBet) } })}
         >
-          Поставить
+          {t('bets.place')}
         </button>
       </Card>
     );
@@ -149,13 +152,13 @@ export function BetsGame() {
 
   return (
     <div className="stack">
-      <Scores items={[...scoreItems, { label: 'Раунд', value: `${r + 1}/${BET_ROUNDS}` }]} />
+      <Scores items={[...scoreItems, { label: t('c.round'), value: `${r + 1}/${BET_ROUNDS}` }]} />
       <Card className="center">
-        <p className="muted">Вопрос про {iAmSubject ? 'тебя' : subject.name}</p>
-        <h2>{q.q}</h2>
+        <p className="muted">{iAmSubject ? t('bets.aboutYou') : t('bets.about', { name: subject.name })}</p>
+        <h2>{tr(q.q)}</h2>
       </Card>
       {body}
-      {!values && <SkipButton label="Пропустить вопрос" onClick={() => next(true)} />}
+      {!values && <SkipButton label={t('bets.skipQ')} onClick={() => next(true)} />}
       <HandoffHint />
     </div>
   );
