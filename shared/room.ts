@@ -11,6 +11,8 @@ import type {
 export const MAX_PLAYERS = 2;
 const MAX_SECRET_BYTES = 20_000;
 const MAX_NAME = 24;
+const MAX_LOG = 30;
+const MAX_LOG_TEXT = 120;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function makeRoomCode(rand: () => number = Math.random): string {
@@ -44,6 +46,7 @@ export function createRoom(code: string, hostId: PlayerId, hostName: string, now
     secretModes: {},
     revealed: {},
     timers: {},
+    log: [],
   };
   joinRoom(room, hostId, hostName, now);
   return room;
@@ -176,6 +179,17 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
       room.timers[String(a.key)] = { endsAt: now + ms, durationMs: ms };
       return { ok: true };
     }
+    case 'logGame': {
+      const g = room.game;
+      if (!g.id) return fail('no_game', 'Игра не выбрана');
+      const log = (room.log ??= []);
+      const entry = { seed: g.seed, gameId: g.id, result: String(a.result ?? '').slice(0, MAX_LOG_TEXT), at: now };
+      const i = log.findIndex((e) => e.seed === g.seed && e.gameId === g.id);
+      if (i >= 0) log[i] = entry;
+      else log.push(entry);
+      if (log.length > MAX_LOG) log.splice(0, log.length - MAX_LOG);
+      return { ok: true };
+    }
     case 'addScore': {
       room.scores[a.key] = (room.scores[a.key] ?? 0) + (Number(a.delta) || 0);
       return { ok: true };
@@ -235,6 +249,7 @@ export function projectRoom(room: RoomState, viewer: PlayerId): RoomView {
     mine: structuredClone(mine),
     revealed: structuredClone(room.revealed),
     timers: structuredClone(room.timers),
+    log: structuredClone(room.log ?? []),
     myBlocked: [...(room.private[viewer]?.blocked ?? [])],
     blockedTags: [...blocked].sort(),
   };

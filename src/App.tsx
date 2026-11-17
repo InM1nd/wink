@@ -15,6 +15,8 @@ import { Card } from './components/ui.tsx';
 import { decodeInvite } from './invite/invite.ts';
 import { InviteBuilder } from './screens/InviteBuilder.tsx';
 import { InviteView } from './screens/InviteView.tsx';
+import { EveningCard } from './screens/EveningCard.tsx';
+import { summarize } from './games/summaries.ts';
 
 const browserKV: KV = {
   get: (k) => localStorage.getItem(k),
@@ -81,6 +83,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [handoffTo, setHandoffTo] = useState<string | null>(null);
   const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
   const [showRules, setShowRules] = useState(true);
+  const [evening, setEvening] = useState(false);
   useEffect(() => transport.subscribe(setState), [transport]);
 
   const room = state.view;
@@ -146,6 +149,11 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   }
 
   const game = gameById(room.game.id);
+  // Leaving a game writes its summary to the evening log (same batch, so it lands once).
+  const exitGame = () => {
+    const result = summarize(room);
+    send({ type: 'batch', actions: [...(result ? [{ type: 'logGame' as const, result }] : []), { type: 'selectGame', gameId: null }] });
+  };
   const publicMode = room.settings.publicMode;
   let content;
   if (!ctx) content = <Lobby room={room} />;
@@ -160,8 +168,10 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         }}
       />
     );
+  } else if (!game && evening) {
+    content = <EveningCard room={room} onBack={() => setEvening(false)} />;
   } else if (!game) {
-    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} />;
+    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} onEvening={() => setEvening(true)} />;
   } else if (game.adult && publicMode) {
     content = (
       <Card className="center">
@@ -206,8 +216,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="link" onClick={() => (game ? send({ type: 'selectGame', gameId: null }) : onLeave())}>
-          {game ? '← Игры' : '← Выйти'}
+        <button className="link" onClick={() => (game ? exitGame() : evening ? setEvening(false) : onLeave())}>
+          {game || evening ? '← Игры' : '← Выйти'}
         </button>
         <span className="room-code">
           {transport.local ? 'Один телефон' : room.code}

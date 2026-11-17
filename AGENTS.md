@@ -58,6 +58,7 @@ npm run check        # typecheck + build + test:e2e
 - `selectGame` — start/reset a game (seed, initial `scores`, `phase`). `gameId: null` returns to menu.
 - `patchGame` — set `phase` / `round` / merge flat keys into `game.data` (use keys like `res:<pid>:<n>` so concurrent patches never clobber each other).
 - `submitSecret` — hidden answer. `reveal:'auto'` reveals when both answered (simultaneous reveal); `'manual'` waits for `reveal`; `match:'strict'|'soft'` makes the host reveal only matching keys.
+- `logGame` — upsert the current game's one-line public summary into `room.log` (the evening log, not reset by `selectGame`). Sent with `selectGame null` on «← Игры»; text comes from `src/games/summaries.ts` (counts and names only).
 - `reveal`, `startTimer` (host-clock `endsAt`; guests correct with `now` from each view), `addScore`.
 - `batch` with guard `if: {gameId, phase, round, absent}` — atomic; use the `guarded(room, actions)` helper for every "Дальше" so double taps on two phones apply once.
 - Determinism: derive decks/penalties from `room.game.seed` (`shuffled`, `pick` in `src/lib/random.ts`), never from `Math.random()` at render time.

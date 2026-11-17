@@ -119,6 +119,21 @@ async function main() {
   await sleep(100);
   check(b.view.scores.team === 1 && whoTally(b.view)['pid-alice'] === 2, 'agreement scored once from both phones, tally counts picks');
 
+  console.log('Итоги вечера');
+  b.act({ type: 'logGame', result: 'Согласны в 1 из 1' });
+  b.act({ type: 'logGame', result: 'Согласны в 2 из 2' });
+  b.act({ type: 'selectGame', gameId: null });
+  await a.untilView((v) => v.game.id === null && v.log.length === 1, 'log after exit');
+  check(a.view.log[0].gameId === 'who' && a.view.log[0].result === 'Согласны в 2 из 2', 'leaving a game logs it once (same game updates its line)');
+  b.act({ type: 'logGame', result: 'nothing selected' });
+  await sleep(100);
+  check(b.view.log.length === 1, 'logGame without an active game is ignored');
+  a.act({ type: 'selectGame', gameId: 'who', phase: 'play', seed: 4, scores: { team: 0 } });
+  a.act({ type: 'logGame', result: 'x'.repeat(500) });
+  a.act({ type: 'selectGame', gameId: null });
+  await b.untilView((v) => v.log.length === 2 && v.game.id === null, 'second log');
+  check(b.view.log[1].result.length === 120, 'evening log survives game switches, entries capped');
+
   console.log('Желания вслепую (18+)');
   a.act({ type: 'setProfile', ageOk: true, blocked: ['bold'] });
   b.act({ type: 'setProfile', ageOk: true, blocked: [] });

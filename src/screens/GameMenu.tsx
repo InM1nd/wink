@@ -7,12 +7,17 @@ export function adultReady(players: { ageOk: boolean; boundariesSet: boolean }[]
   return players.every((p) => p.ageOk && p.boundariesSet);
 }
 
-export function GameMenu({ onAdult, onEditBoundaries }: { onAdult: (id: GameId) => void; onEditBoundaries: () => void }) {
+export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (id: GameId) => void; onEditBoundaries: () => void; onEvening: () => void }) {
   const { room, send } = useGame();
   const publicMode = room.settings.publicMode;
   return (
     <div className="stack">
       <h2 className="menu-title">Во что играем?</h2>
+      {room.log.length > 0 && (
+        <button className="btn home-invite" onClick={onEvening}>
+          ✨ Итоги вечера · {room.log.length}
+        </button>
+      )}
       {GAMES.filter((g) => !(g.adult && publicMode)).map((g, i, list) => (
         <Fragment key={g.id}>
           {g.adult && !list[i - 1]?.adult && <p className="section-label">Только для взрослых</p>}

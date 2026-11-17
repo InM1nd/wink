@@ -330,3 +330,29 @@ textarea { resize: vertical; min-height: 84px; }
   font: italic 700 26px var(--display); color: var(--cream);
   background: radial-gradient(circle at 35% 30%, var(--accent), var(--wine) 75%);
 }
+
+/* Итоги вечера (stories card preview) */
+.story {
+  display: flex; flex-direction: column; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 26px;
+  background: linear-gradient(180deg, #2a0f1a 0%, #120709 100%); border: 1px solid var(--card-edge);
+  box-shadow: 0 20px 50px #00000080;
+}
+.story-cover {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px;
+  min-height: 38%; padding: 20px 22px 14px;
+  background: linear-gradient(0deg, #2a0f1a 0%, #2a0f1a00 75%), #381822 url('/wink-date-cover.webp') center 40% / cover;
+}
+.story-cover .date-kicker { color: var(--gold); }
+.story-cover h1 { margin: 0; font-size: clamp(30px, 9vw, 42px); font-style: italic; color: var(--cream); overflow-wrap: anywhere; }
+.story-date { color: var(--muted); font-size: 14px; }
+.story-list {
+  flex: 1; list-style: none; margin: 0 14px; padding: 18px 16px; display: grid; align-content: start; gap: 14px;
+  background: var(--cream); color: var(--ink); border-radius: 20px; overflow: hidden;
+}
+.story-list li { display: flex; gap: 12px; align-items: flex-start; animation: fade-up 360ms ease-out both; }
+.story-list li > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.story-list b { font: 600 19px/1.15 var(--display); color: var(--wine); }
+.story-list li > span:last-child > span { font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; }
+.story-emoji { font-size: 26px; line-height: 1; }
+.story-empty { color: #7a5257; font-size: 14px; }
+.story-foot { margin: 0; padding: 12px; text-align: center; font: italic 600 18px var(--display); color: var(--cream); }
