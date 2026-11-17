@@ -14,7 +14,8 @@ import { gameById } from './games/registry.ts';
 import { Card } from './components/ui.tsx';
 import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
 import { InviteBuilder } from './screens/InviteBuilder.tsx';
-import { InviteView } from './screens/InviteView.tsx';
+import { InviteByCode, InviteView } from './screens/InviteView.tsx';
+import { isShortCode } from './invite/store.ts';
 import { ReplyView } from './screens/InviteReply.tsx';
 import { EveningCard } from './screens/EveningCard.tsx';
 import { summarize } from './games/summaries.ts';
@@ -58,9 +59,13 @@ function replyFromPath() {
   return m ? decodeReply(m[1]) : null;
 }
 
-function inviteFromPath() {
+/** `/i/<CODE>` = short link (loaded from the server), `/i/<long token>` = self-contained invite. */
+function inviteFromPath(): { code: string } | { invite: Invite } | null {
   const m = location.pathname.match(/^\/i\/([A-Za-z0-9_-]+)/);
-  return m ? decodeInvite(m[1]) : null;
+  if (!m) return null;
+  if (isShortCode(m[1])) return { code: m[1].toUpperCase() };
+  const invite = decodeInvite(m[1]);
+  return invite ? { invite } : null;
 }
 
 export function App() {
@@ -68,7 +73,7 @@ export function App() {
   const [transport, setTransport] = useState<Transport | null>(null);
   const [invite, setInvite] = useState(inviteFromPath);
   const [reply, setReply] = useState(replyFromPath);
-  const [building, setBuilding] = useState<false | Partial<Invite>>(false);
+  const [building, setBuilding] = useState<false | { draft?: Partial<Invite>; step?: number }>(false);
   const [homeError, setHomeError] = useState<string>();
   const presetCode = codeFromPath();
 
@@ -105,10 +110,19 @@ export function App() {
   useBackLayer(!!transport, () => leave());
   useBackLayer(!transport && building !== false, () => setBuilding(false));
   useScrollTop(`${!!transport}${building !== false}${!!invite}${!!reply}`);
-  if (!transport && building) return <InviteBuilder from={getName()} draft={building} onBack={home} />;
+  if (!transport && building)
+    return (
+      <InviteBuilder
+        from={getName()}
+        draft={building.draft}
+        startStep={building.step}
+        onBack={home}
+        onOpenReply={(r) => (setBuilding(false), setReply(r))}
+      />
+    );
   if (!transport && reply)
-    return <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding(draft))} />;
-  if (!transport && invite) return <InviteView inv={invite} onHome={home} />;
+    return <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding({ draft, step: 3 }))} />;
+  if (!transport && invite) return 'code' in invite ? <InviteByCode code={invite.code} onHome={home} /> : <InviteView inv={invite.invite} onHome={home} />;
   const saved = !transport ? loadLocalRoom() : null;
   if (!transport)
     return <Home resume={saved ? saved.players.map((p) => p.name).join(' & ') : undefined} onInvite={() => setBuilding({})} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;

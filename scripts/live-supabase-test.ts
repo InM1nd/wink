@@ -41,5 +41,25 @@ await until(b, (s) => s.view?.game.id === 'sync', 'host state came back to guest
 console.log(`  round trip ${Date.now() - t1} ms`);
 a.t.close(); b.t.close();
 await sleep(500);
+
+// Short invite links (needs supabase/migrations/*_invites.sql applied).
+const { supabaseInviteStore } = await import('../src/net/supabaseInvites.ts');
+const { publishInvite, fetchInvite, saveReply } = await import('../src/invite/store.ts');
+const { emptyInvite, makeReply } = await import('../src/invite/invite.ts');
+const ok = (cond: unknown, label: string) => { console.log(cond ? '  ✓' : '  ✗', label); if (!cond) process.exit(1); };
+const store = supabaseInviteStore(url, key);
+const inv = { ...emptyInvite('Live test'), to: 'Макс', plan: 'Ужин вдвоём', emoji: '🍷', date: '2026-12-31', time: '20:00' };
+const pub = await publishInvite(store, inv);
+ok(pub.kind === 'short', `create_invite → ${pub.path}${pub.kind === 'long' ? ' (migration not applied?)' : ''}`);
+const code = pub.kind === 'short' ? pub.code : '';
+const got = await fetchInvite(store, code);
+ok(typeof got === 'object' && got.invite.plan === inv.plan && got.reply === null, 'get_invite returns the invite');
+ok(await saveReply(store, code, makeReply({ ...inv, id: code }, 'Макс', 'yes')), 'reply_invite saved');
+const again = await fetchInvite(store, code);
+ok(typeof again === 'object' && again.reply?.answer === 'yes', 'reply visible to the sender');
+const rest = await fetch(`${url}/rest/v1/invites?select=*`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+const body = await rest.text();
+ok(!rest.ok || body.trim() === '[]', `anon cannot list invites via REST (HTTP ${rest.status})`);
+
 console.log('LIVE OK');
 process.exit(0);

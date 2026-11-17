@@ -18,20 +18,37 @@ export function ReplyView({ reply, onHome, onReinvite }: { reply: InviteReply; o
   return (
     <div className="screen stack invite-screen">
       {yes && <Burst count={34} />}
-      <article className="invite-card reveal-in">
-        <p className="date-kicker">{t('reply.kicker')}</p>
-        <div className="invite-emoji" aria-hidden="true">{yes ? '💖' : '🗓️'}</div>
+      <article className="invite-card card-rise">
+        <div className="invite-stamp" aria-hidden="true">
+          {yes ? '💖' : '🗓️'}
+        </div>
+        <p className="invite-kicker">{t('reply.kicker')}</p>
         <h1>{t(yes ? 'reply.yes' : 'reply.later', { name: reply.by })}</h1>
-        <p className="invite-to">
-          {reply.emoji} {reply.plan}
-          {when && ` · ${when}`}
-        </p>
-        {!yes && proposed && (
-          <dl className="invite-facts">
-            <dt>{t('reply.proposes')}</dt>
-            <dd>{proposed}</dd>
-          </dl>
-        )}
+        <div className="invite-divider" aria-hidden="true">
+          ✦
+        </div>
+        <ul className="invite-rows">
+          <li>
+            <span className="invite-icon" aria-hidden="true">
+              {reply.emoji || '💌'}
+            </span>
+            <span>
+              <small>{reply.plan}</small>
+              <b>{when || '—'}</b>
+            </span>
+          </li>
+          {!yes && proposed && (
+            <li>
+              <span className="invite-icon" aria-hidden="true">
+                ✨
+              </span>
+              <span>
+                <small>{t('reply.proposes')}</small>
+                <b>{proposed}</b>
+              </span>
+            </li>
+          )}
+        </ul>
         {reply.note && <p className="invite-note">«{reply.note}»</p>}
         <p className="invite-sign">— {reply.by}</p>
       </article>

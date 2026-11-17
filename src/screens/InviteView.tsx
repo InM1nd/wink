@@ -1,33 +1,62 @@
-import { useState } from 'react';
-import { inviteIcs, inviteWhen, makeReply, replyLink, type Invite, type ReplyAnswer } from '../invite/invite.ts';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { inviteIcs, inviteWhen, makeReply, replyLink, type Invite, type InviteReply, type ReplyAnswer } from '../invite/invite.ts';
+import { fetchInvite, saveReply } from '../invite/store.ts';
+import { getInviteStore } from '../net/config.ts';
 import { getName } from '../lib/storage.ts';
 import { useT } from '../i18n/I18n.tsx';
 import { shareOrCopy } from '../lib/share.ts';
 import { Burst, buzz } from '../components/ui.tsx';
 
-export function InviteCard({ inv }: { inv: Invite }) {
+/** The invitation itself. `compact` = small live preview in the builder (empty fields show placeholders). */
+export function InviteCard({ inv, compact = false }: { inv: Invite; compact?: boolean }) {
   const { t, when: fmtWhen } = useT();
   const when = inviteWhen(inv, fmtWhen);
+  const rows: { icon: string; label: string; value: ReactNode }[] = [];
+  if (when) rows.push({ icon: '🗓', label: t('card.when'), value: when });
+  if (inv.place)
+    rows.push({
+      icon: '📍',
+      label: t('card.where'),
+      value: compact ? (
+        inv.place
+      ) : (
+        <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(inv.place)}`} target="_blank" rel="noreferrer">
+          {inv.place}
+        </a>
+      ),
+    });
+  if (inv.dress) rows.push({ icon: '👗', label: t('card.dress'), value: inv.dress });
+
   return (
-    <article className="invite-card">
-      <p className="date-kicker">{t('card.kicker')}</p>
-      <div className="invite-emoji" aria-hidden="true">{inv.emoji}</div>
-      <h1>{inv.plan}</h1>
+    <article className={`invite-card${compact ? ' compact' : ''}`}>
+      <div className="invite-stamp" aria-hidden="true">
+        {inv.emoji || '💌'}
+      </div>
+      <p className="invite-kicker">{t('card.kicker')}</p>
       <p className="invite-to">{inv.to ? t('card.inviteYouTo', { name: inv.to }) : t('card.inviteYou')}</p>
-      <dl className="invite-facts">
-        {when && (<><dt>{t('card.when')}</dt><dd>{when}</dd></>)}
-        {inv.place && (
-          <>
-            <dt>{t('card.where')}</dt>
-            <dd>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(inv.place)}`} target="_blank" rel="noreferrer">{inv.place}</a>
-            </dd>
-          </>
-        )}
-        {inv.dress && (<><dt>{t('card.dress')}</dt><dd>{inv.dress}</dd></>)}
-      </dl>
+      <h1 className={inv.plan ? '' : 'placeholder'}>{inv.plan || '…'}</h1>
+      {(rows.length > 0 || inv.note) && (
+        <div className="invite-divider" aria-hidden="true">
+          ✦
+        </div>
+      )}
+      {rows.length > 0 && (
+        <ul className="invite-rows">
+          {rows.map((r) => (
+            <li key={r.label}>
+              <span className="invite-icon" aria-hidden="true">
+                {r.icon}
+              </span>
+              <span>
+                <small>{r.label}</small>
+                <b>{r.value}</b>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
       {inv.note && <p className="invite-note">«{inv.note}»</p>}
-      <p className="invite-sign">— {inv.from}</p>
+      <p className="invite-sign">— {inv.from || '…'}</p>
     </article>
   );
 }
@@ -40,43 +69,125 @@ export function downloadIcs(ics: string) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export function InviteView({ inv, onHome }: { inv: Invite; onHome: () => void }) {
+/** `/i/<CODE>`: loads a short-link invite, with loading / not found / offline states. */
+export function InviteByCode({ code, onHome }: { code: string; onHome: () => void }) {
   const { t } = useT();
-  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<{ invite: Invite; reply: InviteReply | null } | 'loading' | 'missing' | 'offline'>('loading');
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setState('loading');
+    void getInviteStore()
+      .then((store) => fetchInvite(store, code))
+      .then((r) => {
+        if (alive) setState(r);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [code, attempt]);
+
+  if (typeof state === 'object') return <InviteView inv={state.invite} code={code} previous={state.reply} onHome={onHome} />;
+  return (
+    <div className="screen stack invite-screen center">
+      {state === 'loading' ? (
+        <div className="envelope loading" aria-busy="true">
+          <span className="envelope-flap" aria-hidden="true" />
+          <span className="envelope-seal" aria-hidden="true">
+            W
+          </span>
+          <span className="envelope-text">
+            <span className="muted">{t('env.loading')}</span>
+          </span>
+        </div>
+      ) : (
+        <div className="card center stack">
+          <p>{t(state === 'missing' ? 'env.missing' : 'env.offline')}</p>
+          {state === 'offline' && (
+            <button className="btn" onClick={() => setAttempt((a) => a + 1)}>
+              {t('env.retry')}
+            </button>
+          )}
+        </div>
+      )}
+      <button className="link center" onClick={onHome}>
+        {t('c.openWink')}
+      </button>
+    </div>
+  );
+}
+
+const OPEN_MS = 900;
+
+/**
+ * Recipient: sealed envelope → card → answer. With a short code the reply is saved on the
+ * server (the sender sees it in Wink); otherwise, or if saving fails, a reply link is shared.
+ */
+export function InviteView({ inv, code, previous, onHome }: { inv: Invite; code?: string; previous?: InviteReply | null; onHome: () => void }) {
+  const { t } = useT();
+  const [phase, setPhase] = useState<'closed' | 'opening' | 'open'>('closed');
   const [answer, setAnswer] = useState<ReplyAnswer | null>(null);
   const [by, setBy] = useState(inv.to || getName());
   const [newDate, setNewDate] = useState('');
   const [newTime, setNewTime] = useState('');
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [manual, setManual] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   const ics = inviteIcs(inv, t('ics.summary', { emoji: inv.emoji, plan: inv.plan, name: inv.from }));
   const today = new Date().toISOString().slice(0, 10);
+  const replyText = () => t(answer === 'yes' ? 'rsvp.textYes' : 'rsvp.textLater', { name: inv.from });
+
+  // A timer, not animationend: with reduced motion (or a background tab) the animation never runs.
+  const open = () => {
+    if (phase !== 'closed') return;
+    buzz(25);
+    setPhase('opening');
+    timer.current = setTimeout(() => setPhase('open'), OPEN_MS);
+  };
 
   const choose = (a: ReplyAnswer) => {
     setAnswer(a);
     buzz(a === 'yes' ? [20, 40, 20] : 20);
   };
 
-  const send = async () => {
-    if (!answer) return;
-    const reply = makeReply(inv, by.trim(), answer, { newDate, newTime, note: note.trim() });
+  const shareReplyLink = async (reply: InviteReply) => {
     const url = replyLink(location.origin, reply);
-    const text = t(answer === 'yes' ? 'rsvp.textYes' : 'rsvp.textLater', { name: inv.from });
+    const text = replyText();
     const r = await shareOrCopy({ title: t('rsvp.title'), text, url });
-    if (r === 'cancelled') return;
-    setSent(true);
+    if (r === 'cancelled') return false;
     setStatus(r === 'copied' ? t('rsvp.copied') : r === 'shared' ? t('rsvp.shared', { name: inv.from }) : '');
     setManual(r === 'failed' ? `${text} ${url}` : '');
+    return true;
+  };
+
+  const send = async () => {
+    if (!answer || busy) return;
+    setBusy(true);
+    const reply = makeReply(inv, by.trim(), answer, { newDate, newTime, note: note.trim() });
+    try {
+      if (code && (await saveReply(await getInviteStore(), code, reply))) {
+        setSent(true);
+        setStatus(t('rsvp.saved', { name: inv.from }));
+        setManual('');
+      } else if (await shareReplyLink(reply)) setSent(true);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div className="screen stack invite-screen">
-      {!open ? (
-        <button className="envelope" onClick={() => (setOpen(true), buzz(25))} aria-label={t('env.open')}>
+      {phase !== 'open' ? (
+        <button className={`envelope${phase === 'opening' ? ' opening' : ''}`} onClick={open} aria-label={t('env.open')}>
+          <span className="envelope-letter" aria-hidden="true" />
           <span className="envelope-flap" aria-hidden="true" />
-          <span className="envelope-seal" aria-hidden="true">W</span>
+          <span className="envelope-seal" aria-hidden="true">
+            W
+          </span>
           <span className="envelope-text">
             <span className="date-kicker">{t('env.kicker')}</span>
             <b>{inv.from}</b>
@@ -84,13 +195,18 @@ export function InviteView({ inv, onHome }: { inv: Invite; onHome: () => void })
           </span>
         </button>
       ) : (
-        <div className="stack reveal-in">
+        <div className="stack card-rise">
           <InviteCard inv={inv} />
           {answer === 'yes' && <Burst />}
           {answer === null ? (
             <>
-              <button className="btn" onClick={() => choose('yes')}>{t('rsvp.yes')}</button>
-              <button className="btn ghost" onClick={() => choose('later')}>{t('rsvp.later')}</button>
+              <button className="btn" onClick={() => choose('yes')}>
+                {t('rsvp.yes')}
+              </button>
+              <button className="btn ghost" onClick={() => choose('later')}>
+                {t('rsvp.later')}
+              </button>
+              {previous && <p className="muted center small-text">{t(previous.answer === 'yes' ? 'inv.yes' : 'inv.later')}</p>}
             </>
           ) : (
             <div className="card stack fade-in">
@@ -114,7 +230,7 @@ export function InviteView({ inv, onHome }: { inv: Invite; onHome: () => void })
                 maxLength={140}
                 placeholder={answer === 'yes' ? t('rsvp.notePhYes') : t('rsvp.notePhLater')}
               />
-              <button className="btn" disabled={!by.trim()} onClick={send}>
+              <button className="btn" disabled={!by.trim() || busy} onClick={send}>
                 {sent ? t('rsvp.again') : t('rsvp.send')}
               </button>
               {!sent && (
@@ -122,14 +238,29 @@ export function InviteView({ inv, onHome }: { inv: Invite; onHome: () => void })
                   {t('rsvp.undo')}
                 </button>
               )}
-              {status && <p className="ok center" role="status">{status}</p>}
+              {status && (
+                <p className="ok center" role="status">
+                  {status}
+                </p>
+              )}
+              {sent && code && !manual && (
+                <button className="btn ghost small" onClick={() => void shareOrCopy({ text: replyText() })}>
+                  {t('rsvp.tell', { name: inv.from })}
+                </button>
+              )}
               {manual && <ManualCopy text={manual} />}
             </div>
           )}
-          {answer === 'yes' && ics && <button className="btn ghost" onClick={() => downloadIcs(ics)}>{t('c.calendar')}</button>}
+          {answer === 'yes' && ics && (
+            <button className="btn ghost" onClick={() => downloadIcs(ics)}>
+              {t('c.calendar')}
+            </button>
+          )}
         </div>
       )}
-      <button className="link center" onClick={onHome}>{t('c.openWink')}</button>
+      <button className="link center" onClick={onHome}>
+        {t('c.openWink')}
+      </button>
     </div>
   );
 }

@@ -10,6 +10,7 @@ import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
 import { whoTally } from '../src/games/who/logic.ts';
+import { fetchInvite, isShortCode, memoryInviteStore, publishInvite, saveReply, type InviteStore } from '../src/invite/store.ts';
 import { decodeSummary, encodeSummary } from '../src/games/summaryCodec.ts';
 import { DICTS } from '../src/i18n/ui.ts';
 import { detectLang, fmt, pluralIndex, type L } from '../src/i18n/lang.ts';
@@ -273,6 +274,31 @@ async function main() {
   check(makeReply(withId, 'Макс', 'yes', { newDate: '2026-11-22' }).newDate === '', '"yes" reply carries no proposed date');
   check(decodeReply(encodeReply({ ...later, answer: 'maybe' as 'yes' })) === null && decodeReply('%%') === null, 'unknown answer or broken reply link is rejected');
   check(inviteIcs(inv)?.includes('DTSTART:20261121T193000') === true && inviteIcs({ ...inv, date: '' }) === null, 'calendar file uses the invite date and time');
+
+  console.log('Короткие ссылки на приглашения');
+  const store = memoryInviteStore();
+  const shortPub = await publishInvite(store, { ...inv, id: 'local123' });
+  check(shortPub.kind === 'short' && /^\/i\/[A-HJ-NP-Z2-9]{8}$/.test(shortPub.path), `short link when the store works (${shortPub.path})`);
+  const code = shortPub.kind === 'short' ? shortPub.code : '';
+  check(isShortCode(code) && !isShortCode(encodeInvite(inv)) && !isShortCode('ABCDEF01'), 'short codes and long tokens are told apart (no 0/O/1/I)');
+  const broken: InviteStore = { create: () => Promise.reject(new Error('down')), get: () => Promise.reject(new Error('down')), reply: () => Promise.reject(new Error('down')) };
+  const hanging: InviteStore = { create: () => new Promise(() => {}), get: () => new Promise(() => {}), reply: () => new Promise(() => {}) };
+  const fb1 = await publishInvite(broken, inv);
+  const fb2 = await publishInvite(null, inv);
+  check(fb1.kind === 'long' && fb2.kind === 'long' && decodeInvite(fb1.path.slice(3))?.plan === inv.plan, 'store down or not configured → self-contained long link');
+  const t0 = Date.now();
+  const fb3 = await publishInvite(hanging, inv);
+  check(fb3.kind === 'long' && Date.now() - t0 < 4000, 'a hanging store times out into the long link (send never hangs)');
+  const loaded = await fetchInvite(store, code.toLowerCase());
+  check(typeof loaded === 'object' && loaded.invite.plan === inv.plan && loaded.invite.id === code && loaded.reply === null, 'invite loads by code (case-insensitive), id = code');
+  store.rows.set('ZZZZZZZZ', { payload: { from: 'X'.repeat(500), plan: 'Hack', date: 'DROP TABLE', note: 7 }, reply: { answer: 'pwned' } });
+  const evil = await fetchInvite(store, 'ZZZZZZZZ');
+  check(typeof evil === 'object' && evil.invite.from.length === 24 && evil.invite.date === '' && evil.invite.note === '' && evil.reply === null, 'tampered server payload is cleaned like a link');
+  check((await fetchInvite(store, 'QQQQQQQQ')) === 'missing' && (await fetchInvite(null, code)) === 'offline' && (await fetchInvite(broken, code)) === 'offline', 'missing vs offline');
+  const yes = makeReply({ ...inv, id: code }, 'Макс', 'yes', { note: 'Ура!' });
+  check((await saveReply(store, code, yes)) && !(await saveReply(store, 'QQQQQQQQ', yes)) && !(await saveReply(broken, code, yes)), 'reply saved for a real code only');
+  const after = await fetchInvite(store, code);
+  check(typeof after === 'object' && after.reply?.answer === 'yes' && after.reply.note === 'Ура!', 'sender sees the reply on the next fetch');
 
   console.log('Языки / Мови / Languages');
   const texts: L[] = [

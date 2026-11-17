@@ -49,3 +49,9 @@ export function useScrollTop(dep: unknown) {
     window.scrollTo(0, 0);
   }, [dep]);
 }
+
+/** One back-button layer for as long as it is mounted. Stack several (e.g. wizard steps) by rendering them conditionally. */
+export function BackLayer({ onBack }: { onBack: () => void }) {
+  useBackLayer(true, onBack);
+  return null;
+}

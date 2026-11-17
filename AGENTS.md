@@ -4,7 +4,7 @@ Mobile web party games for couples ("Wink — игры для двоих"). Two 
 
 ## Stack
 - Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`. Static hosting on Vercel (`vercel.json` rewrites everything to `index.html` so `/r/CODE` works).
-- Realtime: Supabase Realtime (supabase-js v2) Broadcast + Presence on channel `room:<CODE>`. No database tables, no own server.
+- Realtime: Supabase Realtime (supabase-js v2) Broadcast + Presence on channel `room:<CODE>`. No own server. One database table, `invites` (short invite links, approved by the owner): see `supabase/migrations/`.
 - Authority: the phone that created the room (host) runs `shared/room.ts`; guests send actions, host sends each guest its own projected view.
 - Shared: `shared/` must stay free of DOM and Node APIs. Scripts/tests run on Node ≥ 22.18 via native type stripping.
 - Runtime deps: `react`, `react-dom`, `@supabase/supabase-js` (lazy-loaded), `qrcode`. That's it.
@@ -18,7 +18,10 @@ src/net/bus.ts         Bus interface (broadcast + presence) and MemoryHub (in-me
 src/net/supabaseBus.ts Bus over Supabase Realtime
 src/net/realtime.ts    RealtimeTransport: host authority / guest client, seq+ack resend, host state persistence
 src/net/transport.ts   Transport interface, LocalTransport (one phone)
-src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS__)
+src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS__) and the lazy invite store (__CG_TEST_INVITES__)
+src/net/supabaseInvites.ts  invite store over Supabase RPCs (own lazy client)
+src/invite/store.ts    short links: publish (short or long fallback), fetch, reply, in-memory fake
+supabase/migrations/   SQL the owner runs once in the Supabase SQL editor
 src/games/engine.tsx   GameContext/useGame + helpers: hasSubmitted, revealedValues, guarded, useTimeLeft
 src/games/registry.ts  list of games (GameDef) — the only place a game is registered
 src/games/<id>/        one folder per game, main component <Name>Game.tsx
@@ -55,7 +58,7 @@ npm run check        # typecheck + build + test:e2e
 - All game logic must go through engine actions — no direct socket calls from components.
 - Don't change the wire protocol (`BusMessage` in `shared/types.ts`) without updating `realtime.ts`, the e2e test and SPEC.md together.
 - Never import `supabaseBus.ts` statically from UI code paths other than `config.ts`; the SDK must stay lazy-loaded.
-- Never add a database table or Edge Function unless the owner asks; rooms live on the host phone.
+- Never add a database table or Edge Function unless the owner asks; rooms live on the host phone. The only table is `invites`: RLS on with no policies and no table grants, accessed only via the `create_invite` / `get_invite` / `reply_invite` SECURITY DEFINER RPCs (never add a SELECT policy or Realtime on it — that would let anyone list invites). Treat RPC results as untrusted (`cleanInvite` / `cleanReply`). Invite features must keep working without Supabase (long self-contained link fallback, `src/invite/store.ts`).
 
 ## Engine primitives (see `shared/room.ts`)
 - `selectGame` — start/reset a game (seed, initial `scores`, `phase`). `gameId: null` returns to menu.
