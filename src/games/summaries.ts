@@ -1,4 +1,5 @@
 import type { PlayerId, RoomView } from '../../shared/types.ts';
+import type { SummaryPart } from './summaryCodec.ts';
 import { chipsKey } from './bets/BetsGame.tsx';
 import { spyScores } from './spy/SpyGame.tsx';
 import { WISHES_KEY } from './wishes/WishesGame.tsx';
@@ -17,40 +18,31 @@ function playedRounds(room: RoomView): { played: number; skipped: number } {
   return { played, skipped };
 }
 
-function plural(n: number, one: string, few: string, many: string): string {
-  const m10 = n % 10;
-  const m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
-
 /**
- * Short public line for the evening card. Never includes secret answers or
+ * Short public summary for the evening card. Never includes secret answers or
  * adult item texts — only counts and names. `null` = nothing happened yet.
  */
-export function summarize(room: RoomView): string | null {
+export function summarize(room: RoomView): SummaryPart[] | null {
   const [a, b] = room.players;
   const name = (pid: PlayerId) => room.players.find((p) => p.id === pid)?.name ?? '?';
   const team = room.scores.team ?? 0;
   switch (room.game.id) {
     case 'sync': {
       const { played } = playedRounds(room);
-      return played ? `${team} ${plural(team, 'совпадение', 'совпадения', 'совпадений')} из ${played}` : null;
+      return played ? [['sum.sync', { n: team, total: played }]] : null;
     }
     case 'who': {
       const { played } = playedRounds(room);
       if (!played) return null;
       const t = whoTally(room);
-      const lead = t[a.id] === t[b.id] ? 'выбирали поровну' : `чаще выбирали: ${name(t[a.id] > t[b.id] ? a.id : b.id)}`;
-      return `Согласны в ${team} из ${played} · ${lead}`;
+      if (t[a.id] === t[b.id]) return [['sum.whoEven', { n: team, total: played }]];
+      return [['sum.who', { n: team, total: played, name: name(t[a.id] > t[b.id] ? a.id : b.id) }]];
     }
     case 'bets': {
       if (room.game.round === 0 && room.game.phase !== 'results') return null;
       const ca = room.scores[chipsKey(a.id)] ?? 0;
       const cb = room.scores[chipsKey(b.id)] ?? 0;
-      const head = ca === cb ? 'Ничья' : `Победа: ${name(ca > cb ? a.id : b.id)}`;
-      return `${head} · ${ca} : ${cb} 🪙`;
+      return ca === cb ? [['sum.betsTie', { a: ca, b: cb }]] : [['sum.bets', { name: name(ca > cb ? a.id : b.id), a: ca, b: cb }]];
     }
     case 'spy': {
       const { scores, history } = spyScores(room);
@@ -58,14 +50,14 @@ export function summarize(room: RoomView): string | null {
       const sa = scores[a.id] ?? 0;
       const sb = scores[b.id] ?? 0;
       const caught = history.filter((h) => h.caught).length;
-      const head = sa === sb ? `Ничья ${sa} : ${sb}` : `Лучший шпион: ${name(sa > sb ? a.id : b.id)} (${Math.max(sa, sb)} : ${Math.min(sa, sb)})`;
-      return caught ? `${head} · раскрыто миссий: ${caught}` : head;
+      const head: SummaryPart = sa === sb ? ['sum.spyTie', { a: sa, b: sb }] : ['sum.spy', { name: name(sa > sb ? a.id : b.id), a: Math.max(sa, sb), b: Math.min(sa, sb) }];
+      return caught ? [head, ['sum.spyCaught', { n: caught }]] : [head];
     }
     case 'wishes': {
       const r = room.revealed[WISHES_KEY];
       if (!r || r.kind !== 'match') return null;
       const n = Object.keys(r.matches).length;
-      return n ? `${n} ${plural(n, 'общее желание', 'общих желания', 'общих желаний')}` : 'Без совпадений — в этот раз';
+      return n ? [['sum.wishes', { n }]] : [['sum.wishesNone']];
     }
     case 'auction': {
       const won: Record<string, number> = {};
@@ -78,17 +70,17 @@ export function summarize(room: RoomView): string | null {
         if (w === 'tie') [a.id, b.id].forEach((pid) => (won[pid] = (won[pid] ?? 0) + 1));
         else won[w] = (won[w] ?? 0) + 1;
       }
-      return lots ? `${lots} ${plural(lots, 'лот', 'лота', 'лотов')} · ${name(a.id)} ${won[a.id] ?? 0}, ${name(b.id)} ${won[b.id] ?? 0}` : null;
+      return lots ? [['sum.auction', { n: lots, a: name(a.id), x: won[a.id] ?? 0, b: name(b.id), y: won[b.id] ?? 0 }]] : null;
     }
     case 'date': {
-      const parts: string[] = [];
+      const parts: SummaryPart[] = [];
       const quick = room.revealed[dateSecretKey(room.game.seed, 'quick')];
       if (quick?.kind === 'all') {
         const v = Object.values(quick.values);
-        parts.push(v[0] === v[1] ? 'угадали друг друга' : 'быстрый раунд: мимо');
+        parts.push([v[0] === v[1] ? 'sum.dateHit' : 'sum.dateMiss']);
       }
-      if (room.revealed[dateSecretKey(room.game.seed, 'mission')]) parts.push('тайные миссии раскрыты');
-      return parts.length ? parts.join(' · ') : null;
+      if (room.revealed[dateSecretKey(room.game.seed, 'mission')]) parts.push(['sum.dateMissions']);
+      return parts.length ? parts : null;
     }
     default:
       return null;

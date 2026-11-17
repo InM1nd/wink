@@ -3,30 +3,32 @@ import { emptyInvite, inviteIcs, whenText, type Invite, type InviteReply } from 
 import { rememberReply } from '../invite/sent.ts';
 import { Burst } from '../components/ui.tsx';
 import { downloadIcs } from './InviteView.tsx';
+import { useT } from '../i18n/I18n.tsx';
 
 /** Sender opens the reply link: renders from the link alone (works in any browser / in-app webview). */
 export function ReplyView({ reply, onHome, onReinvite }: { reply: InviteReply; onHome: () => void; onReinvite: (draft: Partial<Invite>) => void }) {
+  const { t, when: fmtWhen } = useT();
   const [known, setKnown] = useState(false);
   useEffect(() => setKnown(rememberReply(reply)), [reply]);
   const yes = reply.answer === 'yes';
-  const when = whenText(reply.date, reply.time);
-  const proposed = whenText(reply.newDate, reply.newTime);
-  const ics = yes ? inviteIcs({ ...emptyInvite(reply.by), plan: reply.plan, emoji: reply.emoji, place: reply.place, date: reply.date, time: reply.time }) : null;
+  const when = whenText(reply.date, reply.time, fmtWhen);
+  const proposed = whenText(reply.newDate, reply.newTime, fmtWhen);
+  const ics = yes ? inviteIcs({ ...emptyInvite(reply.by), plan: reply.plan, emoji: reply.emoji, place: reply.place, date: reply.date, time: reply.time }, t('ics.summary', { emoji: reply.emoji, plan: reply.plan, name: reply.by })) : null;
 
   return (
     <div className="screen stack invite-screen">
       {yes && <Burst count={34} />}
       <article className="invite-card reveal-in">
-        <p className="date-kicker">Ответ на приглашение</p>
+        <p className="date-kicker">{t('reply.kicker')}</p>
         <div className="invite-emoji" aria-hidden="true">{yes ? '💖' : '🗓️'}</div>
-        <h1>{yes ? `${reply.by} — да!` : `${reply.by} хочет, но в другой день`}</h1>
+        <h1>{t(yes ? 'reply.yes' : 'reply.later', { name: reply.by })}</h1>
         <p className="invite-to">
           {reply.emoji} {reply.plan}
           {when && ` · ${when}`}
         </p>
         {!yes && proposed && (
           <dl className="invite-facts">
-            <dt>Предлагает</dt>
+            <dt>{t('reply.proposes')}</dt>
             <dd>{proposed}</dd>
           </dl>
         )}
@@ -35,7 +37,7 @@ export function ReplyView({ reply, onHome, onReinvite }: { reply: InviteReply; o
       </article>
       {yes && ics && (
         <button className="btn" onClick={() => downloadIcs(ics)}>
-          📅 Добавить в календарь
+          {t('c.calendar')}
         </button>
       )}
       {!yes && (
@@ -43,12 +45,12 @@ export function ReplyView({ reply, onHome, onReinvite }: { reply: InviteReply; o
           className="btn"
           onClick={() => onReinvite({ to: reply.by, from: reply.to, plan: reply.plan, emoji: reply.emoji, place: reply.place, date: reply.newDate, time: reply.newTime })}
         >
-          💌 Пригласить на {proposed ? 'этот день' : 'другой день'}
+          {proposed ? t('reply.reinviteDay') : t('reply.reinvite')}
         </button>
       )}
-      {known && <p className="muted center small-text">Отметили в «Отправленных»</p>}
+      {known && <p className="muted center small-text">{t('reply.marked')}</p>}
       <button className="link center" onClick={onHome}>
-        Открыть Wink — игры для двоих →
+        {t('c.openWink')}
       </button>
     </div>
   );

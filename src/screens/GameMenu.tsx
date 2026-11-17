@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import type { GameId } from '../../shared/types.ts';
-import { GAMES } from '../games/registry.ts';
+import { GAMES, gameKeys } from '../games/registry.ts';
+import { LangSwitch, useT } from '../i18n/I18n.tsx';
 import { useGame } from '../games/engine.tsx';
 
 export function adultReady(players: { ageOk: boolean; boundariesSet: boolean }[]) {
@@ -9,24 +10,25 @@ export function adultReady(players: { ageOk: boolean; boundariesSet: boolean }[]
 
 export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (id: GameId) => void; onEditBoundaries: () => void; onEvening: () => void }) {
   const { room, send } = useGame();
+  const { t } = useT();
   const publicMode = room.settings.publicMode;
   return (
     <div className="stack">
-      <h2 className="menu-title">Во что играем?</h2>
+      <h2 className="menu-title">{t('menu.title')}</h2>
       {room.log.length > 0 && (
         <button className="btn home-invite" onClick={onEvening}>
-          ✨ Итоги вечера · {room.log.length}
+          {t('menu.evening', { n: room.log.length })}
         </button>
       )}
       {GAMES.filter((g) => !(g.adult && publicMode)).map((g, i, list) => (
         <Fragment key={g.id}>
-          {g.adult && !list[i - 1]?.adult && <p className="section-label">Только для взрослых</p>}
+          {g.adult && !list[i - 1]?.adult && <p className="section-label">{t('menu.adult')}</p>}
           {g.id === 'date' ? (
             <button className="date-cover date-menu-cover" onClick={() => send(g.start(room))}>
               <span className="date-cover-copy">
-                <span className="date-feature-title">{g.title}</span>
-                <span>{g.short}</span>
-                <span className="date-feature-action">Начать вечер <span aria-hidden="true">↗</span></span>
+                <span className="date-feature-title">{t(gameKeys(g.id).title)}</span>
+                <span>{t(gameKeys(g.id).short)}</span>
+                <span className="date-feature-action">{t('menu.startEvening')} <span aria-hidden="true">↗</span></span>
               </span>
             </button>
           ) : (
@@ -37,21 +39,24 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
               <span className="emoji">{g.emoji}</span>
               <span>
                 <b>
-                  {g.title} {g.adult && <span className="badge">18+</span>}
+                  {t(gameKeys(g.id).title)} {g.adult && <span className="badge">18+</span>}
                 </b>
-                <span className="muted">{g.short}</span>
+                <span className="muted">{t(gameKeys(g.id).short)}</span>
               </span>
             </button>
           )}
         </Fragment>
       ))}
       {publicMode ? (
-        <p className="muted center">Режим «на людях»: игры 18+ скрыты.</p>
+        <p className="muted center">{t('menu.publicNote')}</p>
       ) : (
         <button className="btn ghost small" onClick={onEditBoundaries}>
-          Мои границы 18+
+          {t('menu.boundaries')}
         </button>
       )}
+      <div className="center-row">
+        <LangSwitch />
+      </div>
     </div>
   );
 }

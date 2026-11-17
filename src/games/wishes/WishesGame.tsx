@@ -4,6 +4,7 @@ import { allowedItems } from '../../content/types.ts';
 import { loadJson, saveJson } from '../../lib/storage.ts';
 import { shuffled, randomSeed } from '../../lib/random.ts';
 import { hasSubmitted, useGame } from '../engine.tsx';
+import { useT } from '../../i18n/I18n.tsx';
 import { Card, HandoffHint, WaitingForPartner, Burst } from '../../components/ui.tsx';
 
 export const WISHES_KEY = 'wishes';
@@ -11,6 +12,7 @@ type Answer = 'yes' | 'maybe' | 'no' | 'skip';
 
 export function WishesGame() {
   const { room, me, send } = useGame();
+  const { t, tr } = useT();
   const soft = room.game.data.soft === true;
   const items = useMemo(() => shuffled(allowedItems(WISHES, room.blockedTags), room.game.seed), [room.blockedTags, room.game.seed]);
   const storeKey = `cg:wishes:${room.code}:${me.id}:${room.game.seed}`;
@@ -28,17 +30,15 @@ export function WishesGame() {
   if (room.game.phase === 'setup') {
     return (
       <Card>
-        <h3>Как показывать совпадения?</h3>
+        <h3>{t('wishes.how')}</h3>
         <label className="toggle">
           <input type="checkbox" checked={soft} onChange={(e) => send({ type: 'patchGame', data: { soft: e.target.checked } })} />
-          Показывать также «да + может»
+          {t('wishes.soft')}
         </label>
-        <p className="muted">
-          Каждый отмечает пункты втайне. Партнёр увидит только то, чего хотите вы оба — ваши «нет» и «может» не увидит никто.
-        </p>
-        <p className="muted">Пунктов в колоде с учётом ваших границ: {items.length}</p>
+        <p className="muted">{t('wishes.explain')}</p>
+        <p className="muted">{t('wishes.count', { n: items.length })}</p>
         <button className="btn" onClick={() => send({ type: 'patchGame', phase: 'answer' })}>
-          Начать
+          {t('c.start')}
         </button>
       </Card>
     );
@@ -52,23 +52,23 @@ export function WishesGame() {
       <div className="stack">
         <Card className="center reveal-in">
           {matched.length > 0 && <Burst />}
-          <h2>Совпадений: {matched.length}</h2>
-          {matched.length === 0 && <p className="muted">В этот раз без совпадений — попробуйте с «да + может» 🙂</p>}
+          <h2>{t('wishes.matches', { n: matched.length })}</h2>
+          {matched.length === 0 && <p className="muted">{t('wishes.none')}</p>}
         </Card>
         {yes.length > 0 && (
           <Card>
-            <h3>🔥 Вы оба хотите</h3>
-            <ul className="list">{yes.map((i) => <li key={i.id}>{i.text}</li>)}</ul>
+            <h3>{t('wishes.both')}</h3>
+            <ul className="list">{yes.map((i) => <li key={i.id}>{tr(i.text)}</li>)}</ul>
           </Card>
         )}
         {maybe.length > 0 && (
           <Card>
-            <h3>✨ Оба не против попробовать</h3>
-            <ul className="list">{maybe.map((i) => <li key={i.id}>{i.text}</li>)}</ul>
+            <h3>{t('wishes.maybe')}</h3>
+            <ul className="list">{maybe.map((i) => <li key={i.id}>{tr(i.text)}</li>)}</ul>
           </Card>
         )}
         <button className="btn ghost" onClick={() => send({ type: 'selectGame', gameId: 'wishes', phase: 'setup', seed: randomSeed() })}>
-          Пройти заново
+          {t('wishes.again')}
         </button>
       </div>
     );
@@ -77,7 +77,7 @@ export function WishesGame() {
   if (submitted)
     return (
       <div className="stack">
-        <WaitingForPartner text="Ответы отправлены. Совпадения откроются, когда ответит партнёр." />
+        <WaitingForPartner text={t('wishes.sent')} />
         <HandoffHint />
       </div>
     );
@@ -97,28 +97,28 @@ export function WishesGame() {
   return (
     <div className="stack">
       <p className="muted center">
-        {Math.min(idx + 1, items.length)} / {items.length} · партнёр не видит твои ответы
+        {t('wishes.progress', { i: Math.min(idx + 1, items.length), n: items.length })}
       </p>
       {!done ? (
         <Card className="center">
-          <h2 className="wish">{item.text}</h2>
+          <h2 className="wish">{tr(item.text)}</h2>
           <div className="answers">
-            <button className="btn yes" onClick={() => set('yes')}>Да</button>
-            <button className="btn maybe" onClick={() => set('maybe')}>Может</button>
-            <button className="btn no" onClick={() => set('no')}>Нет</button>
+            <button className="btn yes" onClick={() => set('yes')}>{t('wishes.yes')}</button>
+            <button className="btn maybe" onClick={() => set('maybe')}>{t('wishes.maybeBtn')}</button>
+            <button className="btn no" onClick={() => set('no')}>{t('wishes.no')}</button>
           </div>
-          <button className="btn ghost small" onClick={() => set('skip')}>Пропустить</button>
+          <button className="btn ghost small" onClick={() => set('skip')}>{t('c.skip')}</button>
           {idx > 0 && (
             <button className="btn ghost small" onClick={() => setIdx((i) => i - 1)}>
-              ← Назад
+              {t('wishes.prev')}
             </button>
           )}
         </Card>
       ) : (
         <Card className="center">
-          <p>Готово! Отправить ответы?</p>
-          <button className="btn" onClick={submit}>Отправить</button>
-          <button className="btn ghost small" onClick={() => setIdx(0)}>Пересмотреть</button>
+          <p>{t('wishes.doneQ')}</p>
+          <button className="btn" onClick={submit}>{t('c.send')}</button>
+          <button className="btn ghost small" onClick={() => setIdx(0)}>{t('wishes.review')}</button>
         </Card>
       )}
       <HandoffHint />

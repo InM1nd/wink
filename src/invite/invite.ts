@@ -59,29 +59,35 @@ export function decodeInvite(data: string): Invite | null {
 
 export const inviteLink = (origin: string, inv: Invite) => `${origin}/i/${encodeInvite(inv)}`;
 
-export function inviteWhen(inv: Invite): string {
+/** How to print a date/time: the viewer's locale and their word for "at {time}". Kept as a parameter so this module stays language-free. */
+export interface WhenFormat {
+  locale: string;
+  at: (time: string) => string;
+}
+
+export function inviteWhen(inv: Pick<Invite, 'date' | 'time'>, f: WhenFormat): string {
   const parts: string[] = [];
   if (inv.date) {
     const d = new Date(`${inv.date}T12:00:00`);
-    parts.push(d.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }));
+    parts.push(d.toLocaleDateString(f.locale, { weekday: 'long', day: 'numeric', month: 'long' }));
   }
-  if (inv.time) parts.push(`в ${inv.time}`);
+  if (inv.time) parts.push(f.at(inv.time));
   return parts.join(', ');
 }
 
 /** iCalendar file so the partner can add the date to their calendar (2 h, floating local time). */
-export function inviteIcs(inv: Invite): string | null {
+export function inviteIcs(inv: Invite, summary = `${inv.emoji} ${inv.plan} — ${inv.from}`): string | null {
   if (!inv.date) return null;
   const [h, m] = (inv.time || '19:00').split(':').map(Number);
   const pad = (n: number) => String(n).padStart(2, '0');
   const day = inv.date.replace(/-/g, '');
   const start = `${day}T${pad(h)}${pad(m)}00`;
   const end = `${day}T${pad(Math.min(23, h + 2))}${pad(m)}00`;
-  const esc = (s: string) => s.replace(/[\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
+  const esc = (s: string) => s.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, '\\n');
   return [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wink//Invite//RU', 'BEGIN:VEVENT',
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Wink//Invite//EN', 'BEGIN:VEVENT',
     `UID:${start}-${encodeInvite(inv).slice(0, 16)}@wink`, `DTSTART:${start}`, `DTEND:${end}`,
-    `SUMMARY:${esc(`${inv.emoji} ${inv.plan} с ${inv.from}`)}`,
+    `SUMMARY:${esc(summary)}`,
     inv.place ? `LOCATION:${esc(inv.place)}` : '',
     inv.note ? `DESCRIPTION:${esc(inv.note)}` : '',
     'END:VEVENT', 'END:VCALENDAR',
@@ -120,7 +126,7 @@ const TIME_RE = /^\d{2}:\d{2}$/;
 
 export function makeReply(inv: Invite, by: string, answer: ReplyAnswer, extra: { newDate?: string; newTime?: string; note?: string } = {}): InviteReply {
   return {
-    id: inv.id, answer, by: by || inv.to || 'Партнёр', to: inv.from, plan: inv.plan, emoji: inv.emoji, place: inv.place,
+    id: inv.id, answer, by: by || inv.to || '?', to: inv.from, plan: inv.plan, emoji: inv.emoji, place: inv.place,
     date: inv.date, time: inv.time,
     newDate: answer === 'later' ? (extra.newDate ?? '') : '', newTime: answer === 'later' ? (extra.newTime ?? '') : '',
     note: extra.note ?? '',
@@ -153,5 +159,5 @@ export function decodeReply(data: string): InviteReply | null {
 
 export const replyLink = (origin: string, r: InviteReply) => `${origin}/a/${encodeReply(r)}`;
 
-/** Same formatting as inviteWhen for arbitrary date/time. */
-export const whenText = (date: string, time: string) => inviteWhen({ ...emptyInvite(), date, time });
+/** Same formatting as inviteWhen for an arbitrary date/time. */
+export const whenText = (date: string, time: string, f: WhenFormat) => inviteWhen({ date, time }, f);

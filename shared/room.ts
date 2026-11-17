@@ -12,7 +12,7 @@ export const MAX_PLAYERS = 2;
 const MAX_SECRET_BYTES = 20_000;
 const MAX_NAME = 24;
 const MAX_LOG = 30;
-const MAX_LOG_TEXT = 120;
+const MAX_LOG_TEXT = 300;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function makeRoomCode(rand: () => number = Math.random): string {
@@ -27,7 +27,7 @@ export function normalizeCode(code: string): string {
 
 export function cleanName(name: string): string {
   const n = String(name ?? '').trim().slice(0, MAX_NAME);
-  return n || 'Игрок';
+  return n || '?';
 }
 
 export function createRoom(code: string, hostId: PlayerId, hostName: string, now: number): RoomState {

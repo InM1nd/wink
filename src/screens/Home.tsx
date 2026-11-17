@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react';
 import { getName, setName } from '../lib/storage.ts';
 import { normalizeCode } from '../../shared/room.ts';
 import { buzz } from '../components/ui.tsx';
+import { LangSwitch, useT } from '../i18n/I18n.tsx';
 
 export type HomeChoice =
   | { kind: 'create'; name: string }
@@ -25,6 +26,7 @@ export function Home({
   /** Saved one-phone game, e.g. "Аня & Макс". */
   resume?: string;
 }) {
+  const { t } = useT();
   const [name, setNameState] = useState(getName());
   const [code, setCode] = useState(presetCode ?? '');
   const [mode, setMode] = useState<'main' | 'join' | 'local'>(presetCode ? 'join' : 'main');
@@ -49,9 +51,12 @@ export function Home({
   return (
     <div className="screen stack home">
       <header className="hero">
-        <span className="logo">Игры для двоих</span>
+        <div className="hero-lang">
+          <LangSwitch />
+        </div>
+        <span className="logo">{t('home.kicker')}</span>
         <h1>Wink</h1>
-        <p>Свидание станет веселее: два телефона, один QR-код.</p>
+        <p>{t('home.tagline')}</p>
       </header>
       {error && <p className="banner">{error}</p>}
 
@@ -59,24 +64,24 @@ export function Home({
         <button className="resume" onClick={() => onChoose({ kind: 'resume' })}>
           <span className="resume-icon" aria-hidden="true">▶</span>
           <span>
-            <b>Продолжить игру</b>
-            <span className="muted">{resume} · на одном телефоне</span>
+            <b>{t('home.resume')}</b>
+            <span className="muted">{t('home.resumeSub', { names: resume })}</span>
           </span>
         </button>
       )}
 
       <label className={`field${nameHint && !n ? ' field-error' : ''}`}>
-        <span>Как тебя зовут?</span>
+        <span>{t('home.name')}</span>
         <input
           ref={nameRef}
           value={name}
           onChange={(e) => (setNameState(e.target.value), setNameHint(false))}
-          placeholder="Имя"
+          placeholder={t('home.namePh')}
           maxLength={24}
           autoComplete="given-name"
           enterKeyHint="done"
         />
-        {nameHint && !n && <small role="alert">Сначала напиши имя — его увидит партнёр</small>}
+        {nameHint && !n && <small role="alert">{t('home.nameHint')}</small>}
       </label>
 
       {mode === 'main' && (
@@ -84,23 +89,23 @@ export function Home({
           {online ? (
             <>
               <button className="btn" onClick={withName((n) => onChoose({ kind: 'create', name: n }))}>
-                Создать комнату
+                {t('home.create')}
               </button>
               <button className="btn ghost" onClick={withName(() => setMode('join'))}>
-                Войти по коду
+                {t('home.join')}
               </button>
             </>
           ) : (
-            <p className="muted small-text center">Онлайн-режим недоступен — играем на одном телефоне.</p>
+            <p className="muted small-text center">{t('home.offline')}</p>
           )}
           <button className={`btn ${online ? 'ghost' : ''}`} onClick={withName(() => setMode('local'))}>
-            📱 Играть на одном телефоне
+            {t('home.local')}
           </button>
           <div className="divider" role="separator">
-            <span>или</span>
+            <span>{t('home.or')}</span>
           </div>
           <button className="btn home-invite" onClick={() => (n && setName(n), onInvite())}>
-            💌 Пригласить на свидание
+            {t('home.invite')}
           </button>
         </>
       )}
@@ -108,7 +113,7 @@ export function Home({
       {mode === 'join' && (
         <form className="stack" onSubmit={submit(withName((n) => code.length >= 4 && onChoose({ kind: 'join', name: n, code })))}>
           <label className="field">
-            <span>Код комнаты</span>
+            <span>{t('home.code')}</span>
             <input
               className="code-input"
               value={code}
@@ -123,11 +128,11 @@ export function Home({
             />
           </label>
           <button className="btn" type="submit" disabled={code.length < 4 || !online}>
-            Войти
+            {t('home.enter')}
           </button>
           {!presetCode && (
             <button type="button" className="btn ghost small" onClick={() => setMode('main')}>
-              Назад
+              {t('c.back')}
             </button>
           )}
         </form>
@@ -136,15 +141,15 @@ export function Home({
       {mode === 'local' && (
         <form className="stack" onSubmit={submit(withName((n) => second.trim() && onChoose({ kind: 'local', names: [n, second.trim()] })))}>
           <label className="field">
-            <span>Имя партнёра</span>
-            <input value={second} onChange={(e) => setSecond(e.target.value)} placeholder="Имя" maxLength={24} enterKeyHint="go" autoFocus />
+            <span>{t('home.partnerName')}</span>
+            <input value={second} onChange={(e) => setSecond(e.target.value)} placeholder={t('home.namePh')} maxLength={24} enterKeyHint="go" autoFocus />
           </label>
-          <p className="muted small-text">В тайных раундах приложение попросит передать телефон и закроет экран.</p>
+          <p className="muted small-text">{t('home.localHint')}</p>
           <button className="btn" type="submit" disabled={!second.trim()}>
-            Начать
+            {t('c.start')}
           </button>
           <button type="button" className="btn ghost small" onClick={() => setMode('main')}>
-            Назад
+            {t('c.back')}
           </button>
         </form>
       )}

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { EveningEntry, RoomView } from '../../shared/types.ts';
-import { gameById } from '../games/registry.ts';
+import { gameById, gameKeys } from '../games/registry.ts';
+import { decodeSummary } from '../games/summaryCodec.ts';
+import { useT, type I18n } from '../i18n/I18n.tsx';
 import { buzz } from '../components/ui.tsx';
 
 interface Line {
@@ -9,42 +11,51 @@ interface Line {
   result: string;
 }
 
-function linesOf(room: RoomView, withAdult: boolean): Line[] {
+function linesOf(room: RoomView, withAdult: boolean, i: I18n): Line[] {
   return room.log
     .map((e: EveningEntry) => ({ e, g: gameById(e.gameId) }))
     .filter(({ g }) => g && (withAdult || !g.adult))
-    .map(({ e, g }) => ({ emoji: g!.emoji || '🥂', title: g!.title, result: e.result }));
+    .map(({ e, g }) => {
+      const parts = decodeSummary(e.result);
+      return {
+        emoji: g!.emoji || '🥂',
+        title: i.t(gameKeys(g!.id).title),
+        result: parts ? parts.map(([k, p]) => i.t(k, p)).join(' · ') : e.result,
+      };
+    });
 }
 
-const today = () => new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
-
 export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => void }) {
+  const i18n = useT();
+  const { t, tn, locale } = i18n;
+  const today = () => new Date().toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
   const hasAdult = room.log.some((e) => gameById(e.gameId)?.adult);
   const [withAdult, setWithAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const lines = linesOf(room, withAdult && !room.settings.publicMode);
+  const lines = linesOf(room, withAdult && !room.settings.publicMode, i18n);
   const names = room.players.map((p) => p.name).join(' & ');
+  const labels = { kicker: t('eve.kicker').toUpperCase(), tagline: t('home.kicker').toLowerCase() };
 
   const save = async () => {
     setBusy(true);
     setStatus('');
     try {
-      const blob = await renderStory(names, today(), lines);
+      const blob = await renderStory(names, today(), lines, labels);
       const file = new File([blob], 'wink-evening.png', { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Наш вечер в Wink' });
+        await navigator.share({ files: [file], title: t('eve.shareTitle') });
       } else {
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
         a.download = file.name;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-        setStatus('Картинка сохранена — можно выкладывать в сторис');
+        setStatus(t('eve.saved'));
       }
       buzz(20);
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === 'AbortError')) setStatus('Не получилось сохранить картинку');
+      if (!(e instanceof DOMException && e.name === 'AbortError')) setStatus(t('eve.failed'));
     } finally {
       setBusy(false);
     }
@@ -53,14 +64,14 @@ export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => vo
   return (
     <div className="stack fade-in">
       <div className="game-head">
-        <h2>✨ Итоги вечера</h2>
+        <h2>{t('eve.title')}</h2>
         <button className="btn ghost small" onClick={onBack}>
-          К играм
+          {t('eve.toGames')}
         </button>
       </div>
       <article className="story">
         <div className="story-cover">
-          <span className="date-kicker">Итоги вечера</span>
+          <span className="date-kicker">{t('eve.kicker')}</span>
           <h1>{names}</h1>
           <span className="story-date">{today()}</span>
         </div>
@@ -76,20 +87,20 @@ export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => vo
               </span>
             </li>
           ))}
-          {lines.length === 0 && <li className="story-empty">Сыграйте во что-нибудь — итоги появятся здесь.</li>}
+          {lines.length === 0 && <li className="story-empty">{t('eve.empty')}</li>}
         </ol>
         <p className="story-foot">
-          {lines.length} {lines.length === 1 ? 'игра' : lines.length < 5 && lines.length > 1 ? 'игры' : 'игр'} · wink
+          {lines.length} {tn('eve.games', lines.length)} · wink
         </p>
       </article>
       {hasAdult && !room.settings.publicMode && (
         <label className="toggle">
           <input type="checkbox" checked={withAdult} onChange={(e) => setWithAdult(e.target.checked)} />
-          <span>Показать игры 18+ на карточке (только счёт, без содержания)</span>
+          <span>{t('eve.adult')}</span>
         </label>
       )}
       <button className="btn" disabled={busy || lines.length === 0} onClick={save}>
-        {busy ? 'Рисуем…' : 'Сохранить для сторис'}
+        {busy ? t('eve.drawing') : t('eve.save')}
       </button>
       {status && (
         <p className="ok center" role="status">
@@ -125,7 +136,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return out;
 }
 
-async function renderStory(names: string, date: string, lines: Line[]): Promise<Blob> {
+async function renderStory(names: string, date: string, lines: Line[], labels: { kicker: string; tagline: string }): Promise<Blob> {
   const W = 1080;
   const H = 1920;
   const canvas = document.createElement('canvas');
@@ -160,7 +171,7 @@ async function renderStory(names: string, date: string, lines: Line[]): Promise<
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = '#e8b878';
   ctx.font = `700 30px ${sans}`;
-  ctx.fillText('ИТОГИ ВЕЧЕРА', pad, 560);
+  ctx.fillText(labels.kicker, pad, 560);
   ctx.fillStyle = '#fff4e3';
   ctx.font = `italic 600 96px ${serif}`;
   ctx.fillText(names, pad, 670, W - pad * 2);
@@ -202,7 +213,7 @@ async function renderStory(names: string, date: string, lines: Line[]): Promise<
   ctx.fillText('Wink', W / 2, H - 90);
   ctx.fillStyle = '#c4a9a4';
   ctx.font = `500 28px ${sans}`;
-  ctx.fillText('игры для двоих', W / 2, H - 48);
+  ctx.fillText(labels.tagline, W / 2, H - 48);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob'))), 'image/png'));
 }

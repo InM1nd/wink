@@ -18,6 +18,9 @@ import { InviteView } from './screens/InviteView.tsx';
 import { ReplyView } from './screens/InviteReply.tsx';
 import { EveningCard } from './screens/EveningCard.tsx';
 import { summarize } from './games/summaries.ts';
+import { encodeSummary } from './games/summaryCodec.ts';
+import { useT } from './i18n/I18n.tsx';
+import { gameKeys } from './games/registry.ts';
 import { useBackLayer, useScrollTop } from './lib/back.ts';
 import type { RoomState } from '../shared/types.ts';
 
@@ -61,6 +64,7 @@ function inviteFromPath() {
 }
 
 export function App() {
+  const { t } = useT();
   const [transport, setTransport] = useState<Transport | null>(null);
   const [invite, setInvite] = useState(inviteFromPath);
   const [reply, setReply] = useState(replyFromPath);
@@ -81,7 +85,7 @@ export function App() {
       return saved && setTransport(new LocalTransport(['', ''], { saved, persist: saveLocalRoom }));
     }
     const bus = getBusFactory();
-    if (!bus) return setHomeError('Онлайн-режим не настроен. Доступна игра на одном телефоне.');
+    if (!bus) return setHomeError(t('err.offline'));
     const playerId = getPlayerId();
     const code = c.kind === 'join' ? c.code : makeRoomCode();
     // Re-opening a room I host (state saved on this phone) makes me the host again.
@@ -117,6 +121,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
   const [showRules, setShowRules] = useState(true);
   const [evening, setEvening] = useState(false);
+  const { t, tl, terr } = useT();
   useEffect(() => transport.subscribe(setState), [transport]);
 
   const room = state.view;
@@ -162,9 +167,9 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   if (state.error && (state.error.code === 'room_full' || state.error.code === 'code_taken')) {
     return (
       <div className="screen stack center">
-        <p className="warn">{state.error.message}</p>
+        <p className="warn">{terr(state.error)}</p>
         <button className="btn" onClick={() => onLeave()}>
-          На главную
+          {t('c.home')}
         </button>
       </div>
     );
@@ -172,12 +177,10 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   if (!room || !me)
     return (
       <div className="screen stack center">
-        <p className="muted">Подключаемся к комнате {transport instanceof RealtimeTransport ? transport.code : ''}…</p>
-        {state.waitingForHost && (
-          <p className="muted">Создатель комнаты пока не в сети. Попроси его открыть игру — подключение произойдёт само.</p>
-        )}
+        <p className="muted">{t('room.connecting', { code: transport instanceof RealtimeTransport ? transport.code : '' })}</p>
+        {state.waitingForHost && <p className="muted">{t('room.hostAway')}</p>}
         <button className="btn ghost small" onClick={() => onLeave()}>
-          На главную
+          {t('c.home')}
         </button>
       </div>
     );
@@ -186,10 +189,10 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
     const name = room.players.find((p) => p.id === handoffTo)?.name;
     return (
       <div className="screen handoff">
-        <p>Передай телефон</p>
+        <p>{t('room.passPhone')}</p>
         <h1>{name}</h1>
         <button className="btn" onClick={() => setHandoffTo(null)}>
-          Я — {name}, показать
+          {t('room.iAm', { name: name ?? '' })}
         </button>
       </div>
     );
@@ -198,8 +201,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const game = gameById(room.game.id);
   // Leaving a game writes its summary to the evening log (same batch, so it lands once).
   const exitGame = () => {
-    const result = summarize(room);
-    send({ type: 'batch', actions: [...(result ? [{ type: 'logGame' as const, result }] : []), { type: 'selectGame', gameId: null }] });
+    const parts = summarize(room);
+    send({ type: 'batch', actions: [...(parts ? [{ type: 'logGame' as const, result: encodeSummary(parts) }] : []), { type: 'selectGame', gameId: null }] });
   };
   exitGameRef.current = exitGame;
   const publicMode = room.settings.publicMode;
@@ -223,18 +226,18 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   } else if (game.adult && publicMode) {
     content = (
       <Card className="center">
-        <p>🙈 Включён режим «на людях» — игра скрыта.</p>
+        <p>{t('room.publicHidden')}</p>
         <button className="btn" onClick={() => send({ type: 'setSettings', publicMode: false })}>
-          Показать снова
+          {t('room.showAgain')}
         </button>
       </Card>
     );
   } else if (game.adult && !adultReady(room.players)) {
     content = (
       <Card className="center">
-        <p>Для этой игры оба должны подтвердить 18+ и выбрать границы.</p>
+        <p>{t('room.adultNeeded')}</p>
         <button className="btn" onClick={() => setAdultFor(game.id)}>
-          Настроить
+          {t('room.setup')}
         </button>
       </Card>
     );
@@ -245,15 +248,15 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       <>
         <div className="game-head">
           <h2>
-            {game.emoji} {game.title}
+            {game.emoji} {t(gameKeys(game.id).title)}
           </h2>
           <button className="btn ghost small" onClick={() => setShowRules((s) => !s)}>
-            {showRules ? 'Скрыть правила' : 'Правила'}
+            {showRules ? t('c.hideRules') : t('c.rules')}
           </button>
         </div>
         {showRules && (
           <Card className="rules">
-            <ul>{game.rules.map((r) => <li key={r}>{r}</li>)}</ul>
+            <ul>{tl(gameKeys(game.id).rules).map((r) => <li key={r}>{r}</li>)}</ul>
           </Card>
         )}
         <game.Component />
@@ -268,33 +271,33 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
             <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
-          {game || evening || adultFor ? 'Игры' : 'Выйти'}
+          {game || evening || adultFor ? t('c.games') : t('c.exit')}
         </button>
         <span className="room-code">
           {transport.local ? (
             <>
-              <span className="muted">смотрит</span> {me.name}
+              <span className="muted">{t('room.watching')}</span> {me.name}
             </>
           ) : (
             <>
               {room.code}
-              <i className={`dot ${state.status}`} aria-label={state.status === 'online' ? 'на связи' : 'нет связи'} />
+              <i className={`dot ${state.status}`} aria-label={state.status === 'online' ? t('room.online') : t('room.offline')} />
             </>
           )}
         </span>
         <button
           className={`public-toggle${publicMode ? ' on' : ''}`}
           aria-pressed={publicMode}
-          aria-label="Режим «на людях»: скрыть игры 18+"
+          aria-label={t('room.publicToggle')}
           onClick={() => send({ type: 'setSettings', publicMode: !publicMode })}
         >
           🙈
         </button>
       </header>
-      {state.status !== 'online' && !transport.local && <p className="banner">Нет связи, переподключаемся…</p>}
-      {state.waitingForHost && <p className="banner">{partner?.name ?? 'Создатель комнаты'} не в сети — ждём, игра продолжится сама</p>}
-      {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
-      {state.error && state.error.message && <p className="banner">{state.error.message}</p>}
+      {state.status !== 'online' && !transport.local && <p className="banner">{t('room.reconnecting')}</p>}
+      {state.waitingForHost && <p className="banner">{t('room.waitHost', { name: partner?.name ?? t('room.host') })}</p>}
+      {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{t('room.partnerOffline', { name: partner.name })}</p>}
+      {state.error && state.error.message && <p className="banner">{terr(state.error)}</p>}
       <main className="stack fade-in" key={gameId ?? 'menu'}>{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
     </div>
   );

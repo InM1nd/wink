@@ -10,6 +10,18 @@ import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
 import { whoTally } from '../src/games/who/logic.ts';
+import { decodeSummary, encodeSummary } from '../src/games/summaryCodec.ts';
+import { DICTS } from '../src/i18n/ui.ts';
+import { detectLang, fmt, pluralIndex, type L } from '../src/i18n/lang.ts';
+import { SYNC_PENALTIES, SYNC_WORDS } from '../src/content/sync.ts';
+import { MISSIONS } from '../src/content/spy.ts';
+import { WHO_STATEMENTS } from '../src/content/who.ts';
+import { BET_QUESTIONS, FORFEITS } from '../src/content/bets.ts';
+import { DATE_MISSIONS, DATE_QUESTIONS } from '../src/content/date.ts';
+import { WISHES } from '../src/content/wishes.ts';
+import { SERVICES } from '../src/content/auction.ts';
+import { ADULT_TAGS } from '../src/content/types.ts';
+import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS } from '../src/content/invite.ts';
 import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, inviteIcs, makeReply, toBase64Url } from '../src/invite/invite.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
@@ -129,10 +141,10 @@ async function main() {
   await sleep(100);
   check(b.view.log.length === 1, 'logGame without an active game is ignored');
   a.act({ type: 'selectGame', gameId: 'who', phase: 'play', seed: 4, scores: { team: 0 } });
-  a.act({ type: 'logGame', result: 'x'.repeat(500) });
+  a.act({ type: 'logGame', result: 'x'.repeat(800) });
   a.act({ type: 'selectGame', gameId: null });
   await b.untilView((v) => v.log.length === 2 && v.game.id === null, 'second log');
-  check(b.view.log[1].result.length === 120, 'evening log survives game switches, entries capped');
+  check(b.view.log[1].result.length === 300, 'evening log survives game switches, entries capped');
 
   console.log('Желания вслепую (18+)');
   a.act({ type: 'setProfile', ageOk: true, blocked: ['bold'] });
@@ -261,6 +273,36 @@ async function main() {
   check(makeReply(withId, 'Макс', 'yes', { newDate: '2026-11-22' }).newDate === '', '"yes" reply carries no proposed date');
   check(decodeReply(encodeReply({ ...later, answer: 'maybe' as 'yes' })) === null && decodeReply('%%') === null, 'unknown answer or broken reply link is rejected');
   check(inviteIcs(inv)?.includes('DTSTART:20261121T193000') === true && inviteIcs({ ...inv, date: '' }) === null, 'calendar file uses the invite date and time');
+
+  console.log('Языки / Мови / Languages');
+  const texts: L[] = [
+    ...SYNC_WORDS, ...SYNC_PENALTIES, ...WHO_STATEMENTS, ...FORFEITS, ...DATE_MISSIONS,
+    ...MISSIONS.map((m) => m.text), ...WISHES.map((w) => w.text), ...SERVICES.map((s) => s.text),
+    ...BET_QUESTIONS.flatMap((q) => [q.q, ...q.options]), ...DATE_QUESTIONS.flatMap((q) => [q.prompt, ...q.options]),
+    ...ADULT_TAGS.flatMap((t) => [t.label, t.hint]), ...INVITE_PLANS.map((p) => p.label), ...INVITE_DRESS, ...INVITE_NOTES,
+  ];
+  const missing = texts.filter((t) => !t.ru.trim() || !t.uk.trim() || !t.en.trim());
+  check(missing.length === 0, `every content card has ru/uk/en text (${texts.length} texts)`);
+  check(texts.every((t) => !/[А-Яа-яЁёІіЇїЄєҐґ]/.test(t.en)), 'English content has no Cyrillic left over');
+  const keys = Object.keys(DICTS.ru);
+  const emptyUi = (['uk', 'en'] as const).flatMap((l) => keys.filter((k) => {
+    const v = DICTS[l][k as keyof typeof DICTS.ru];
+    return typeof v === 'string' ? !v.trim() : v.some((x) => !x.trim());
+  }));
+  check(emptyUi.length === 0, `UI dictionary complete in all languages (${keys.length} keys)`);
+  const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join();
+  const badParams = keys.filter((k) => {
+    const v = DICTS.ru[k as keyof typeof DICTS.ru];
+    return typeof v === 'string' && (['uk', 'en'] as const).some((l) => placeholders(DICTS[l][k as keyof typeof DICTS.ru] as string) !== placeholders(v));
+  });
+  check(badParams.length === 0, `translations keep the same {placeholders}${badParams.length ? ': ' + badParams.join(', ') : ''}`);
+  check([1, 2, 5, 21].map((n) => pluralIndex('ru', n)).join() === '0,1,2,0' && [1, 3, 11].map((n) => pluralIndex('uk', n)).join() === '0,1,2' && [1, 2].map((n) => pluralIndex('en', n)).join() === '0,2', 'plural forms per language');
+  check(detectLang(['uk-UA']) === 'uk' && detectLang(['be']) === 'ru' && detectLang(['de-DE', 'en-US']) === 'en' && detectLang(['fr']) === 'en', 'default language from the browser');
+  check(fmt('{a} & {b}', { a: 'Аня', b: 'Max' }) === 'Аня & Max', 'message params');
+  const parts = encodeSummary([['sum.who', { n: 3, total: 5, name: 'Аня' }]]);
+  check(decodeSummary(parts)?.[0][0] === 'sum.who' && decodeSummary('Старая запись') === null, 'evening log stores keys (each phone translates), old plain text still readable');
+  const wire = JSON.stringify({ data: a.view.game.data, log: a.view.log.map((e) => e.result).filter((r) => decodeSummary(r)) });
+  check(!/Согласны|Agreed|Згодні|Победа|Winner/.test(wire), 'no translated UI text in shared room state');
 
   a.t.close();
   b.t.close();

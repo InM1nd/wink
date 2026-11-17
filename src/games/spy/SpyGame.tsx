@@ -3,6 +3,7 @@ import type { PlayerId, RoomView } from '../../../shared/types.ts';
 import { MISSIONS, type Mission } from '../../content/spy.ts';
 import { revealedValues, useGame } from '../engine.tsx';
 import { Card, HandoffHint, Scores } from '../../components/ui.tsx';
+import { useT } from '../../i18n/I18n.tsx';
 
 /**
  * Data keys (game.data):
@@ -65,6 +66,7 @@ function usedMissionIds(room: RoomView): Set<string> {
 
 export function SpyGame() {
   const { room, me, partner, send } = useGame();
+  const { t, tr } = useT();
   const [showMine, setShowMine] = useState(false);
   const [guessing, setGuessing] = useState(false);
 
@@ -129,18 +131,18 @@ export function SpyGame() {
       <Scores items={[{ label: me.name, value: scores[me.id] ?? 0 }, { label: partner.name, value: scores[partner.id] ?? 0 }]} />
 
       <Card>
-        <h3>Моя миссия</h3>
+        <h3>{t('spy.mine')}</h3>
         {myActive && myMission ? (
           <>
             <button className={`secret ${showMine ? 'open' : ''}`} onClick={() => setShowMine((s) => !s)}>
-              {showMine ? myMission.text : 'Нажми, чтобы посмотреть (прикрой экран 😉)'}
+              {showMine ? tr(myMission.text) : t('spy.tap')}
             </button>
             <div className="row">
               <button className="btn" onClick={() => closeMine('done')}>
-                Выполнено! +{POINTS.done}
+                {t('spy.done', { n: POINTS.done })}
               </button>
               <button className="btn ghost small" onClick={() => closeMine('skip')}>
-                Сменить (без штрафа)
+                {t('spy.change')}
               </button>
             </div>
           </>
@@ -148,23 +150,20 @@ export function SpyGame() {
           <>
             {myRes && <MyResultNote res={myRes} room={room} n={myN} />}
             <button className="btn" onClick={drawMission}>
-              {myN === 0 ? 'Получить тайную миссию' : 'Новая миссия'}
+              {myN === 0 ? t('spy.get') : t('spy.new')}
             </button>
           </>
         )}
       </Card>
 
       <Card>
-        <h3>Раскусить {partner.name}</h3>
-        {!partnerActive && <p className="muted">У {partner.name} сейчас нет активной миссии.</p>}
+        <h3>{t('spy.catch', { name: partner.name })}</h3>
+        {!partnerActive && <p className="muted">{t('spy.noActive', { name: partner.name })}</p>}
         {partnerActive && !guessing && (
           <>
-            <p className="muted">
-              Подозреваешь, что {partner.name} что-то замышляет? Угадаешь миссию — +{POINTS.caught}. Ошибёшься — +{POINTS.survived}{' '}
-              шпиону, и миссия сгорает.
-            </p>
+            <p className="muted">{t('spy.suspect', { name: partner.name, caught: POINTS.caught, survived: POINTS.survived })}</p>
             <button className="btn" onClick={() => setGuessing(true)}>
-              Я знаю твою миссию!
+              {t('spy.iKnow')}
             </button>
           </>
         )}
@@ -172,11 +171,11 @@ export function SpyGame() {
           <div className="stack">
             {pOpts.map((id) => (
               <button key={id} className="btn option" onClick={() => guess(id)}>
-                {byId.get(id)?.text}
+                {tr(byId.get(id)?.text ?? { ru: '', uk: '', en: '' })}
               </button>
             ))}
             <button className="btn ghost small" onClick={() => setGuessing(false)}>
-              Отмена
+              {t('c.cancel')}
             </button>
           </div>
         )}
@@ -184,15 +183,15 @@ export function SpyGame() {
 
       {history.length > 0 && (
         <Card>
-          <h3>История вечера</h3>
+          <h3>{t('spy.history')}</h3>
           <ul className="list">
             {history.map((h) => {
               const who = room.players.find((p) => p.id === h.pid)?.name ?? '?';
+              const m = h.mission ? tr(h.mission.text) : '…';
               let label = '';
-              if (h.res.kind === 'done') label = `✅ ${who} выполнил(а): ${h.mission?.text ?? '…'}`;
-              if (h.res.kind === 'skip') label = `↪️ ${who} сменил(а) миссию`;
-              if (h.res.kind === 'guess')
-                label = h.caught ? `🕵️ ${who} раскрыт(а): ${h.mission?.text ?? '…'}` : `🛡 ${who} не раскусили: ${h.mission?.text ?? '…'}`;
+              if (h.res.kind === 'done') label = t('spy.hDone', { name: who, m });
+              if (h.res.kind === 'skip') label = t('spy.hSkip', { name: who });
+              if (h.res.kind === 'guess') label = t(h.caught ? 'spy.hCaught' : 'spy.hSurvived', { name: who, m });
               return <li key={`${h.pid}:${h.n}`}>{label}</li>;
             })}
           </ul>
@@ -205,9 +204,10 @@ export function SpyGame() {
 
 function MyResultNote({ res, room, n }: { res: MissionResult; room: RoomView; n: number }) {
   const { me } = useGame();
-  if (res.kind === 'done') return <p className="ok">Засчитано! +{POINTS.done}</p>;
-  if (res.kind === 'skip') return <p className="muted">Миссия сменена.</p>;
+  const { t } = useT();
+  if (res.kind === 'done') return <p className="ok">{t('spy.counted', { n: POINTS.done })}</p>;
+  if (res.kind === 'skip') return <p className="muted">{t('spy.changed')}</p>;
   const rev = revealedValues<{ mission: string }>(room, secretKey(me.id, n))?.[me.id];
   const caught = rev?.mission === res.pick;
-  return caught ? <p className="warn">Тебя раскусили! 🕵️</p> : <p className="ok">Партнёр не угадал — +{POINTS.survived} тебе.</p>;
+  return caught ? <p className="warn">{t('spy.caught')}</p> : <p className="ok">{t('spy.survived', { n: POINTS.survived })}</p>;
 }

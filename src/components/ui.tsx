@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { useGame } from '../games/engine.tsx';
+import { useT } from '../i18n/I18n.tsx';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`card ${className}`}>{children}</div>;
@@ -10,11 +11,12 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 /** Shown after I submitted a secret answer and the partner has not yet. */
 export function WaitingForPartner({ text }: { text?: string }) {
   const { partner, local } = useGame();
+  const { t } = useT();
   return (
     <Card className="center">
-      <p className="muted">{text ?? `Ответ принят. Ждём, пока ответит ${partner.name}…`}</p>
-      {local && <p>Теперь передай телефон кнопкой ниже 👇</p>}
-      {!local && !partner.connected && <p className="warn">{partner.name} сейчас не в сети</p>}
+      <p className="muted">{text ?? t('ui.waiting', { name: partner.name })}</p>
+      {local && <p>{t('ui.passNow')}</p>}
+      {!local && !partner.connected && <p className="warn">{t('ui.partnerOffline', { name: partner.name })}</p>}
     </Card>
   );
 }
@@ -22,10 +24,11 @@ export function WaitingForPartner({ text }: { text?: string }) {
 /** Lets the current player hand the phone over in single-phone mode. */
 export function HandoffHint() {
   const { partner, local, handoff } = useGame();
+  const { t } = useT();
   if (!local) return null;
   return (
     <button className="btn ghost" onClick={handoff}>
-      Передать телефон → {partner.name}
+      {t('ui.handoff', { name: partner.name })}
     </button>
   );
 }
@@ -44,9 +47,10 @@ export function Scores({ items }: { items: { label: string; value: number | stri
 }
 
 export function Countdown({ ms, total }: { ms: number; total: number }) {
+  const { t } = useT();
   const pct = total > 0 ? Math.max(0, Math.min(100, (ms / total) * 100)) : 0;
   return (
-    <div className={`countdown${ms > 0 && ms <= 5000 ? ' hurry' : ''}`} aria-label={`Осталось ${Math.ceil(ms / 1000)} сек`}>
+    <div className={`countdown${ms > 0 && ms <= 5000 ? ' hurry' : ''}`} aria-label={t('ui.secondsLeft', { n: Math.ceil(ms / 1000) })}>
       <div className="countdown-bar" style={{ width: `${pct}%` }} />
       <span>{Math.ceil(ms / 1000)}</span>
     </div>
@@ -61,10 +65,11 @@ export function QrCode({ text, size = 220 }: { text: string; size?: number }) {
   return src ? <img className="qr" src={src} width={size} height={size} alt={`QR: ${text}`} /> : <div className="qr" style={{ width: size, height: size }} />;
 }
 
-export function SkipButton({ onClick, label = 'Пропустить' }: { onClick: () => void; label?: string }) {
+export function SkipButton({ onClick, label }: { onClick: () => void; label?: string }) {
+  const { t } = useT();
   return (
     <button className="btn ghost small" onClick={onClick}>
-      {label} <span className="muted">(без штрафа)</span>
+      {label ?? t('c.skip')} <span className="muted">{t('c.noPenalty')}</span>
     </button>
   );
 }

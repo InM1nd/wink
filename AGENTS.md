@@ -1,6 +1,6 @@
 # AGENTS.md — rules for AI coding agents (Codex, Claude Code, …)
 
-Mobile web party games for couples ("Wink — игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
+Mobile web party games for couples ("Wink — игры для двоих"). Two phones join a room via QR code; a single-phone pass-and-play mode also exists. Product spec (written in Russian): [`design/SPEC.md`](design/SPEC.md) — read it before changing game rules.
 
 ## Stack
 - Client: Vite 8 + React 19 + TypeScript 7 (strict), plain CSS (`src/styles.css`), PWA manifest in `public/`. Static hosting on Vercel (`vercel.json` rewrites everything to `index.html` so `/r/CODE` works).
@@ -22,7 +22,10 @@ src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS
 src/games/engine.tsx   GameContext/useGame + helpers: hasSubmitted, revealedValues, guarded, useTimeLeft
 src/games/registry.ts  list of games (GameDef) — the only place a game is registered
 src/games/<id>/        one folder per game, main component <Name>Game.tsx
-src/content/*.ts       all game texts (Russian), adult items carry a boundary tag
+src/content/*.ts       all game texts, every item in ru/uk/en (`L` = {ru, uk, en}); adult items carry a boundary tag
+src/i18n/lang.ts       Lang type, detectLang, plurals, fmt (pure)
+src/i18n/ui.ts         UI dictionary: `ru` is the source, `uk`/`en` typed against it
+src/i18n/I18n.tsx      I18nProvider, useT() (t, tl, tn, tr, terr, when), LangSwitch
 src/screens/           Home, Lobby, GameMenu, AdultSetup
 src/components/ui.tsx  small shared UI pieces (Card, Scores, Countdown, QrCode, WaitingForPartner, HandoffHint, SkipButton)
 scripts/two-client-test.ts  offline protocol test: host + guest RealtimeTransport over MemoryHub
@@ -66,15 +69,19 @@ npm run check        # typecheck + build + test:e2e
 
 ## How to add a new game
 1. Add the id to `GameId` in `shared/types.ts`.
-2. Put texts in `src/content/<game>.ts` (Russian, ≥ 20 items; adult items use `AdultItem` with a tag).
+2. Put texts in `src/content/<game>.ts` (≥ 20 items, each with ru/uk/en; adult items use `AdultItem` with a tag).
 3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting).
-4. Register it in `src/games/registry.ts` with `title`, `emoji`, `short`, `rules` (Russian), `adult`, `start(room)`.
+4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `start(room)`; add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`.
 5. Document rules/phases/data keys in `design/SPEC.md`.
 6. Extend `scripts/two-client-test.ts` with at least one full round of the new game.
 
 ## Language & content
-- All user-facing text is **Russian**, informal «ты», gender-neutral forms like «готов(а)» when the gender is unknown. Code, identifiers and comments are English.
-- Content lives only in `src/content/`; don't hardcode game texts in components (UI labels are fine).
+- The app speaks **Ukrainian, Russian and English**; the player picks the language (Home and the game menu), default from the browser. Code, identifiers and comments are English.
+- UI labels go through `useT().t('key')` (dictionary in `src/i18n/ui.ts`); never hardcode user-facing strings in components. tsc fails if a key is missing in `uk`/`en`; the e2e test also checks placeholders match.
+- Content lives only in `src/content/`, every item as `{ ru, uk, en }` in the same order, rendered with `tr()`. Decks are picked by seed + index, so two phones in different languages stay in sync.
+- **Never put translated text into shared room state.** Store ids, indices and dictionary keys + params (see `summaryCodec.ts` for the evening log); each phone renders in its own language. Engine errors are mapped by `code` on the client.
+- Informal «ти/ты», gender-neutral forms like «готов(а)» / «готовий(а)» when the gender is unknown; plain friendly English.
+- Pure modules (`shared/`, `src/content/`, `*/logic.ts`, `src/invite/invite.ts`) must not read the current language — pass locale/labels in as parameters.
 
 ## 18+ content rules
 - Tasteful and non-explicit: no anatomy, no graphic descriptions; every card must be OK to read aloud. Suggest, don't describe.
