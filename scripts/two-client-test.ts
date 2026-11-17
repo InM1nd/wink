@@ -9,6 +9,7 @@ import { RealtimeTransport, type KV } from '../src/net/realtime.ts';
 import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
+import { decodeInvite, emptyInvite, encodeInvite, inviteIcs } from '../src/invite/invite.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
@@ -211,6 +212,16 @@ async function main() {
   local.send(startDate(dateSeed + 1));
   local.send(staleChoice);
   check(!(quickKey in localView.mine) && !(quickKey in localView.submitted), 'a choice from an earlier session cannot alter the new game');
+
+  console.log('Приглашение на свидание');
+  const inv = { ...emptyInvite('Аня'), to: 'Макс', plan: 'Ужин вдвоём', emoji: '🍷', place: 'Кафе «Ёлка», ул. Мира 1', date: '2026-11-21', time: '19:30', note: 'Жду 💖' };
+  const data = encodeInvite(inv);
+  check(/^[A-Za-z0-9_-]+$/.test(data), 'invite packs into a URL-safe token');
+  check(JSON.stringify(decodeInvite(data)) === JSON.stringify(inv), 'invite survives the link round trip (Cyrillic, emoji, quotes)');
+  check(decodeInvite('%%%') === null && decodeInvite(encodeInvite({ ...inv, plan: '' })) === null, 'broken or empty invites are rejected');
+  const tampered = decodeInvite(encodeInvite({ ...inv, note: 'x'.repeat(5000), date: 'tomorrow' }))!;
+  check(tampered.note.length === 240 && tampered.date === '', 'oversized or malformed fields are trimmed');
+  check(inviteIcs(inv)?.includes('DTSTART:20261121T193000') === true && inviteIcs({ ...inv, date: '' }) === null, 'calendar file uses the invite date and time');
 
   a.t.close();
   b.t.close();

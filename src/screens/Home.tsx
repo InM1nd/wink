@@ -12,8 +12,10 @@ export function Home({
   presetCode,
   error,
   online,
+  onInvite,
 }: {
   onChoose: (c: HomeChoice) => void;
+  onInvite: () => void;
   presetCode?: string;
   error?: string;
   online: boolean;
@@ -53,6 +55,10 @@ export function Home({
           </button>
           <button className="btn ghost" disabled={!n} onClick={() => setMode('local')}>
             Играть на одном телефоне
+          </button>
+          <p className="section-label">Или</p>
+          <button className="btn home-invite" onClick={() => (n && remember(), onInvite())}>
+            💌 Пригласить на свидание
           </button>
         </>
       )}

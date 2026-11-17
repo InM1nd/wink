@@ -12,6 +12,9 @@ import { AdultSetup } from './screens/AdultSetup.tsx';
 import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
 import { Card } from './components/ui.tsx';
+import { decodeInvite } from './invite/invite.ts';
+import { InviteBuilder } from './screens/InviteBuilder.tsx';
+import { InviteView } from './screens/InviteView.tsx';
 
 const browserKV: KV = {
   get: (k) => localStorage.getItem(k),
@@ -29,8 +32,15 @@ function codeFromPath(): string | undefined {
   return m ? normalizeCode(m[1]) : undefined;
 }
 
+function inviteFromPath() {
+  const m = location.pathname.match(/^\/i\/([A-Za-z0-9_-]+)/);
+  return m ? decodeInvite(m[1]) : null;
+}
+
 export function App() {
   const [transport, setTransport] = useState<Transport | null>(null);
+  const [invite, setInvite] = useState(inviteFromPath);
+  const [building, setBuilding] = useState(false);
   const [homeError, setHomeError] = useState<string>();
   const presetCode = codeFromPath();
 
@@ -59,7 +69,10 @@ export function App() {
     if (transport instanceof RealtimeTransport) history.replaceState(null, '', '/');
   }
 
-  if (!transport) return <Home onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
+  const home = () => (history.replaceState(null, '', '/'), setInvite(null), setBuilding(false));
+  if (!transport && invite) return <InviteView inv={invite} onHome={home} />;
+  if (!transport && building) return <InviteBuilder from={getName()} onBack={home} />;
+  if (!transport) return <Home onInvite={() => setBuilding(true)} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
   return <Room transport={transport} onLeave={leave} />;
 }
 

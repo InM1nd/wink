@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RoomView } from '../../shared/types.ts';
 import { Card, QrCode } from '../components/ui.tsx';
+import { shareOrCopy } from '../lib/share.ts';
 
 export function roomLink(code: string) {
   return `${location.origin}/r/${code}`;
@@ -9,18 +10,7 @@ export function roomLink(code: string) {
 export function Lobby({ room }: { room: RoomView }) {
   const link = roomLink(room.code);
   const [copied, setCopied] = useState(false);
-  const share = async () => {
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: 'Wink', text: 'Присоединяйся к игре', url: link });
-        return;
-      } catch {
-        /* cancelled */
-      }
-    }
-    await navigator.clipboard?.writeText(link);
-    setCopied(true);
-  };
+  const share = async () => setCopied((await shareOrCopy({ title: 'Wink', text: 'Присоединяйся к игре', url: link })) === 'copied');
   return (
     <div className="stack center">
       <Card className="center">
