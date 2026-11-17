@@ -4,7 +4,7 @@ import { SYNC_PENALTIES, SYNC_WORDS } from '../../content/sync.ts';
 import { pick, shuffled } from '../../lib/random.ts';
 import { normalizeWord } from '../../lib/text.ts';
 import { guarded, hasSubmitted, revealedValues, useGame, useTimeLeft } from '../engine.tsx';
-import { Card, Countdown, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
+import { Burst, Card, Countdown, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
 
 export const SYNC_ROUNDS = 8;
 export const COUNTDOWN_MS = 3000;
@@ -70,7 +70,7 @@ export function SyncGame() {
         {!timer && !answers ? (
           <p className="muted">Слово появится после отсчёта</p>
         ) : inCountdown ? (
-          <div className="big-count">{Math.ceil((left - ANSWER_MS) / 1000)}</div>
+          <div className="big-count" key={Math.ceil((left - ANSWER_MS) / 1000)}>{Math.ceil((left - ANSWER_MS) / 1000)}</div>
         ) : (
           <>
             <p className="muted">Ассоциация к слову</p>
@@ -104,7 +104,8 @@ export function SyncGame() {
       {!answers && submitted && <WaitingForPartner />}
 
       {answers && (
-        <Card className="center">
+        <Card className="center reveal-in">
+          {accepted && <Burst key={r} />}
           <div className="pair">
             <div>
               <span className="muted">{me.name}</span>

@@ -210,7 +210,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{partner.name} не в сети</p>}
       {state.error && state.error.message && <p className="banner">{state.error.message}</p>}
       {transport.local && <p className="muted center small-text">Сейчас смотрит: {me.name}</p>}
-      <main className="stack">{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
+      <main className="stack fade-in" key={gameId ?? 'menu'}>{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
     </div>
   );
 }

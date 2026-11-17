@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { useGame } from '../games/engine.tsx';
 
@@ -45,7 +46,7 @@ export function Scores({ items }: { items: { label: string; value: number | stri
 export function Countdown({ ms, total }: { ms: number; total: number }) {
   const pct = total > 0 ? Math.max(0, Math.min(100, (ms / total) * 100)) : 0;
   return (
-    <div className="countdown" aria-label={`Осталось ${Math.ceil(ms / 1000)} сек`}>
+    <div className={`countdown${ms > 0 && ms <= 5000 ? ' hurry' : ''}`} aria-label={`Осталось ${Math.ceil(ms / 1000)} сек`}>
       <div className="countdown-bar" style={{ width: `${pct}%` }} />
       <span>{Math.ceil(ms / 1000)}</span>
     </div>
@@ -65,5 +66,54 @@ export function SkipButton({ onClick, label = 'Пропустить' }: { onClic
     <button className="btn ghost small" onClick={onClick}>
       {label} <span className="muted">(без штрафа)</span>
     </button>
+  );
+}
+
+/** Short vibration on phones that support it (Android; iOS Safari ignores it). */
+export function buzz(pattern: number | number[] = 30) {
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    /* not allowed */
+  }
+}
+
+const BURST_GLYPHS = ['❤️', '✨', '💖', '🥂', '💫', '💋'];
+
+/** Hearts and sparks fly out once when mounted (e.g. on a match). Remount with a new `key` to replay. */
+export function Burst({ count = 26 }: { count?: number }) {
+  const [parts] = useState(() =>
+    Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = 140 + Math.random() * 180;
+      return {
+        g: BURST_GLYPHS[i % BURST_GLYPHS.length],
+        style: {
+          '--x': `${Math.cos(angle) * dist}px`,
+          '--y': `${Math.sin(angle) * dist - 80}px`,
+          '--r': `${Math.random() * 120 - 60}deg`,
+          '--s': `${18 + Math.random() * 18}px`,
+          '--d': `${Math.random() * 160}ms`,
+        } as CSSProperties,
+      };
+    }),
+  );
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    buzz([20, 40, 20]);
+    const t = setTimeout(() => setDone(true), 1700);
+    return () => clearTimeout(t);
+  }, []);
+  if (done) return null;
+  // Portal: an animated (transformed) ancestor would otherwise trap the fixed overlay inside itself.
+  return createPortal(
+    <div className="burst" aria-hidden="true">
+      {parts.map((p, i) => (
+        <i key={i} style={p.style}>
+          {p.g}
+        </i>
+      ))}
+    </div>,
+    document.body,
   );
 }

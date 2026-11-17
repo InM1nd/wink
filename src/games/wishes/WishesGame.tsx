@@ -4,7 +4,7 @@ import { allowedItems } from '../../content/types.ts';
 import { loadJson, saveJson } from '../../lib/storage.ts';
 import { shuffled, randomSeed } from '../../lib/random.ts';
 import { hasSubmitted, useGame } from '../engine.tsx';
-import { Card, HandoffHint, WaitingForPartner } from '../../components/ui.tsx';
+import { Card, HandoffHint, WaitingForPartner, Burst } from '../../components/ui.tsx';
 
 export const WISHES_KEY = 'wishes';
 type Answer = 'yes' | 'maybe' | 'no' | 'skip';
@@ -50,7 +50,8 @@ export function WishesGame() {
     const maybe = matched.filter((i) => result.matches[i.id] === 'maybe');
     return (
       <div className="stack">
-        <Card className="center">
+        <Card className="center reveal-in">
+          {matched.length > 0 && <Burst />}
           <h2>Совпадений: {matched.length}</h2>
           {matched.length === 0 && <p className="muted">В этот раз без совпадений — попробуйте с «да + может» 🙂</p>}
         </Card>

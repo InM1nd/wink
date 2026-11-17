@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HandoffHint } from '../../components/ui.tsx';
+import { Burst, HandoffHint } from '../../components/ui.tsx';
 import { DATE_MISSIONS } from '../../content/date.ts';
 import { hasSubmitted, myValue, revealedValues, useGame } from '../engine.tsx';
 import { dateMissionIndex, dateQuestion, dateSecretKey, revealDateMissions, saveDateSecret } from './logic.ts';
@@ -114,6 +114,7 @@ function QuickCard({ subjectName, predictorName, subjectTurn }: { subjectName: s
       <h2 id="date-quick-title">Угадай за меня</h2>
       {values ? (
         <div className="date-results date-reveal" aria-live="polite">
+          {values[subjectId] === values[predictorId] && <Burst />}
           <p className="date-result-title">{values[subjectId] === values[predictorId] ? 'Прямо в точку!' : 'Вот это поворот.'}</p>
           <div className="date-result">
             <span>Ответ · {subjectName}</span>

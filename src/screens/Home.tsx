@@ -28,9 +28,9 @@ export function Home({
   return (
     <div className="screen stack">
       <header className="hero">
-        <div className="logo">❤️‍🔥</div>
+        <span className="logo">Игры для двоих</span>
         <h1>Wink</h1>
-        <p className="muted">Свидание станет веселее: два телефона, один QR-код.</p>
+        <p>Свидание станет веселее: два телефона, один QR-код.</p>
       </header>
       {error && <p className="warn center">{error}</p>}
       {!online && (

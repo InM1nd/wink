@@ -3,7 +3,7 @@ import type { Action, PlayerId } from '../../../shared/types.ts';
 import { BET_QUESTIONS, FORFEITS } from '../../content/bets.ts';
 import { pick, shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
-import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
+import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner, Burst } from '../../components/ui.tsx';
 
 export const BET_ROUNDS = 10;
 export const START_CHIPS = 10;
@@ -82,7 +82,8 @@ export function BetsGame() {
     const loser = room.players.find((p) => p.id === loserId)!;
     const predictor = room.players.find((p) => p.id === predictorId)!;
     body = (
-      <Card className="center">
+      <Card className="center reveal-in">
+        {right && <Burst key={r} />}
         <p>
           {subject.name} ответил(а): <b>{q.options[ans.answer]}</b>
         </p>
