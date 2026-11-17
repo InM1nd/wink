@@ -11,8 +11,11 @@ if (!url || !key) throw new Error('set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const kv = (): KV => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
 // separate module instances => separate supabase clients (like two phones)
-const fA: BusFactory = (await import('../src/net/supabaseBus.ts?a')).supabaseBusFactory(url, key);
-const fB: BusFactory = (await import('../src/net/supabaseBus.ts?b')).supabaseBusFactory(url, key);
+// URL specifier: tsc can't resolve `?a` query imports, Node can.
+type BusModule = typeof import('../src/net/supabaseBus.ts');
+const loadBus = (tag: string) => import(new URL(`../src/net/supabaseBus.ts?${tag}`, import.meta.url).href) as Promise<BusModule>;
+const fA: BusFactory = (await loadBus('a')).supabaseBusFactory(url, key);
+const fB: BusFactory = (await loadBus('b')).supabaseBusFactory(url, key);
 const CODE = 'T' + Math.random().toString(36).slice(2, 6).toUpperCase();
 function phone(role: 'host' | 'guest', id: string, name: string, bus: BusFactory) {
   const t = new RealtimeTransport({ role, code: CODE, playerId: id, name, bus, kv: kv() });

@@ -20,8 +20,10 @@ export function SyncGame() {
   const r = room.game.round;
   const key = syncKey(r);
   const word = shuffled(SYNC_WORDS, room.game.seed)[r % SYNC_WORDS.length];
-  const left = useTimeLeft(key);
-  const timer = room.timers[key];
+  // One phone: the shared timer would eat the second player's time, so each player starts their own.
+  const timerKey = local ? `${key}:${me.id}` : key;
+  const left = useTimeLeft(timerKey);
+  const timer = room.timers[timerKey];
   const [text, setText] = useState('');
   const submitted = hasSubmitted(room, key, me.id);
   const answers = revealedValues<string>(room, key);
@@ -65,7 +67,9 @@ export function SyncGame() {
     <div className="stack">
       <Scores items={[{ label: 'Раунд', value: `${r + 1}/${SYNC_ROUNDS}` }, { label: 'Совпадений', value: team }]} />
       <Card className="center">
-        {inCountdown ? (
+        {!timer && !answers ? (
+          <p className="muted">Слово появится после отсчёта</p>
+        ) : inCountdown ? (
           <div className="big-count">{Math.ceil((left - ANSWER_MS) / 1000)}</div>
         ) : (
           <>
@@ -75,7 +79,12 @@ export function SyncGame() {
         )}
       </Card>
 
-      {!answers && !inCountdown && !submitted && (
+      {!answers && !timer && !submitted && (
+        <button className="btn" onClick={() => send({ type: 'startTimer', key: timerKey, ms: COUNTDOWN_MS + ANSWER_MS })}>
+          {me.name}, готов(а)? Запустить 3-2-1
+        </button>
+      )}
+      {!answers && timer && !inCountdown && !submitted && (
         <Card>
           <Countdown ms={left} total={ANSWER_MS} />
           <form
