@@ -1,6 +1,6 @@
 export type PlayerId = string;
 
-export type GameId = 'spy' | 'sync' | 'bets' | 'wishes' | 'auction' | 'date';
+export type GameId = 'spy' | 'sync' | 'bets' | 'who' | 'wishes' | 'auction' | 'date';
 
 export interface Player {
   id: PlayerId;

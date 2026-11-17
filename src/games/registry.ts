@@ -7,6 +7,8 @@ import { BetsGame, chipsKey, MAX_BET, START_CHIPS } from './bets/BetsGame.tsx';
 import { WishesGame } from './wishes/WishesGame.tsx';
 import { AuctionGame, budgetKey, START_BUDGET } from './auction/AuctionGame.tsx';
 import { DateGame } from './date/DateGame.tsx';
+import { WhoGame } from './who/WhoGame.tsx';
+import { WHO_ROUNDS } from './who/logic.ts';
 import { startDate } from './date/logic.ts';
 
 export const GAMES: GameDef[] = [
@@ -71,6 +73,20 @@ export const GAMES: GameDef[] = [
       scores: Object.fromEntries(room.players.map((p) => [chipsKey(p.id), START_CHIPS])),
     }),
     Component: BetsGame,
+  },
+  {
+    id: 'who',
+    title: 'Кто из нас?',
+    emoji: '👉',
+    short: 'Ткните друг в друга втайне',
+    adult: false,
+    rules: [
+      'Появляется вопрос: «Кто из нас первым уснёт на фильме?»',
+      'Каждый втайне выбирает: я или партнёр. Ответы откроются одновременно.',
+      `Совпали — +1 команде. Разошлись — защищайте свою версию. ${WHO_ROUNDS} вопросов.`,
+    ],
+    start: () => ({ type: 'selectGame', gameId: 'who', phase: 'play', seed: randomSeed(), scores: { team: 0 } }),
+    Component: WhoGame,
   },
   {
     id: 'wishes',

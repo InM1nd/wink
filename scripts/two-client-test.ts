@@ -9,6 +9,7 @@ import { RealtimeTransport, type KV } from '../src/net/realtime.ts';
 import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
+import { whoTally } from '../src/games/who/logic.ts';
 import { decodeInvite, emptyInvite, encodeInvite, inviteIcs } from '../src/invite/invite.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
@@ -102,6 +103,21 @@ async function main() {
   b.act({ type: 'batch', if: { gameId: 'bets', phase: 'play', round: 0 }, actions: [{ type: 'addScore', key: 'chips:pid-bob', delta: 3 }, { type: 'patchGame', round: 1 }] });
   await a.untilView((v) => v.game.round === 1, 'bets r1');
   check(a.view.scores['chips:pid-bob'] === 13, 'guest action applied by host: chips 10 → 13');
+
+  console.log('Кто из нас?');
+  a.act({ type: 'selectGame', gameId: 'who', phase: 'play', seed: 3, scores: { team: 0 } });
+  await b.untilView((v) => v.game.id === 'who', 'who started');
+  b.act({ type: 'submitSecret', key: 'who:0', value: 'pid-alice' });
+  await a.untilView((v) => v.submitted['who:0']?.length === 1, 'who submitted');
+  check(!JSON.stringify(a.view.mine).includes('who:0') && !a.view.revealed['who:0'], 'pick stays hidden until both answer');
+  a.act({ type: 'submitSecret', key: 'who:0', value: 'pid-alice' });
+  await b.untilView((v) => !!v.revealed['who:0'], 'who reveal');
+  const whoNext: Action = { type: 'batch', if: { gameId: 'who', phase: 'play', round: 0 }, actions: [{ type: 'addScore', key: 'team', delta: 1 }, { type: 'patchGame', round: 1 }] };
+  a.act(whoNext);
+  b.act(whoNext);
+  await b.untilView((v) => v.game.round === 1, 'who r1');
+  await sleep(100);
+  check(b.view.scores.team === 1 && whoTally(b.view)['pid-alice'] === 2, 'agreement scored once from both phones, tally counts picks');
 
   console.log('Желания вслепую (18+)');
   a.act({ type: 'setProfile', ageOk: true, blocked: ['bold'] });
