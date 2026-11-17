@@ -1,5 +1,6 @@
-import type { Action, PlayerId, RoomView } from '../../../shared/types.ts';
+import type { Action, PlayerId, RoomView, Stage } from '../../../shared/types.ts';
 import { DATE_MISSIONS, DATE_QUESTIONS } from '../../content/date.ts';
+import { forStage } from '../../content/stage.ts';
 import { pick, randomSeed } from '../../lib/random.ts';
 
 export type DateSecret = 'quick' | 'mission';
@@ -14,8 +15,8 @@ export function startDate(seed = randomSeed()): Action {
 
 export const dateSecretKey = (seed: number, secret: DateSecret) => `date:${seed}:${secret}`;
 
-export function dateQuestion(seed: number) {
-  return pick(DATE_QUESTIONS, seed, 0);
+export function dateQuestion(seed: number, stage?: Stage) {
+  return pick(forStage(DATE_QUESTIONS, stage), seed, 0);
 }
 
 export function dateMissionIndex(firstPlayer: boolean, privateSeed = randomSeed()): number {

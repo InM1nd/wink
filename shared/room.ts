@@ -134,6 +134,10 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
     }
     case 'setSettings': {
       if (a.publicMode !== undefined) room.settings.publicMode = !!a.publicMode;
+      if (a.stage !== undefined) {
+        if (a.stage !== 1 && a.stage !== 2 && a.stage !== 3) return { ok: false, code: 'bad_stage', message: 'Неизвестная ступень' };
+        room.settings.stage = a.stage;
+      }
       return { ok: true };
     }
     case 'selectGame': {

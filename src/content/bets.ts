@@ -1,4 +1,5 @@
 import type { L } from '../i18n/lang.ts';
+import { only, type Staged } from './stage.ts';
 
 /**
  * «Ставки на тебя»: questions about one partner. The subject answers honestly,
@@ -13,7 +14,7 @@ export interface BetQuestion {
 const t = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
 const b = (id: string, q: L, ...options: L[]): BetQuestion => ({ id, q, options });
 
-export const BET_QUESTIONS: BetQuestion[] = [
+export const BET_QUESTIONS: Staged<BetQuestion>[] = [
   b('b01', t('Идеальное утро выходного', 'Ідеальний ранок вихідного дня', 'Perfect weekend morning'),
     t('Поспать до обеда', 'Поспати до обіду', 'Sleep till noon'), t('Кофе и тишина', 'Кава й тиша', 'Coffee and quiet'), t('Спорт', 'Спорт', 'Workout'), t('Завтрак вне дома', 'Сніданок поза домом', 'Breakfast out')),
   b('b02', t('Закажет ли десерт сегодня?', 'Чи замовить десерт сьогодні?', 'Will they order dessert tonight?'),
@@ -32,8 +33,8 @@ export const BET_QUESTIONS: BetQuestion[] = [
     t('Пляж', 'Пляж', 'Beach'), t('Горы', 'Гори', 'Mountains'), t('Большой город', 'Велике місто', 'Big city'), t('Домик в лесу', 'Будиночок у лісі', 'Cabin in the woods')),
   b('b09', t('Чем займётся, выиграв миллион', 'Що зробить із мільйоном', 'What they’d do with a million'),
     t('Путешествия', 'Поїде подорожувати', 'Travel'), t('Купит жильё', 'Купить житло', 'Buy a home'), t('Инвестирует', 'Інвестує', 'Invest'), t('Раздаст половину', 'Половину роздасть', 'Give half away')),
-  b('b10', t('Кто первым напишет после ссоры', 'Хто першим напише після сварки', 'Who texts first after a fight'),
-    t('Я', 'Я', 'They do'), t('Партнёр', 'Партнер', 'Their partner'), t('Одновременно', 'Одночасно', 'At the same time')),
+  only([3], b('b10', t('Кто первым напишет после ссоры', 'Хто першим напише після сварки', 'Who texts first after a fight'),
+    t('Я', 'Я', 'They do'), t('Партнёр', 'Партнер', 'Their partner'), t('Одновременно', 'Одночасно', 'At the same time'))),
   b('b11', t('Любимый тип свидания', 'Улюблений формат побачення', 'Favorite kind of date'),
     t('Ужин', 'Вечеря', 'Dinner'), t('Прогулка', 'Прогулянка', 'A walk'), t('Активность', 'Щось активне', 'Something active'), t('Дома под пледом', 'Вдома під пледом', 'Home under a blanket')),
   b('b12', t('Сколько будильников ставит утром', 'Скільки будильників ставить зранку', 'How many alarms they set'),
@@ -56,14 +57,14 @@ export const BET_QUESTIONS: BetQuestion[] = [
     t('Всегда', 'Завжди', 'Always'), t('После пары песен', 'Після кількох пісень', 'After a couple of songs'), t('Только медленные', 'Тільки повільні', 'Only slow dances'), t('Нет', 'Ні', 'No')),
   b('b21', t('Самый вероятный повод опоздать', 'Найімовірніша причина запізнення', 'Most likely reason to be late'),
     t('Проспит', 'Проспить', 'Overslept'), t('Долгие сборы', 'Довгі збори', 'Took too long getting ready'), t('Пробки', 'Затори', 'Traffic'), t('Никогда не опаздывает', 'Ніколи не запізнюється', 'Never late')),
-  b('b22', t('Идеальный подарок для него/неё', 'Ідеальний подарунок для нього/неї', 'The perfect gift for them'),
+  b('b22', t('Идеальный подарок', 'Ідеальний подарунок для нього/неї', 'The perfect gift for them'),
     t('Впечатление', 'Враження', 'An experience'), t('Полезная вещь', 'Корисна річ', 'Something useful'), t('Сделанное своими руками', 'Щось зроблене власноруч', 'Something handmade'), t('Деньги/сертификат', 'Гроші чи сертифікат', 'Cash or a gift card')),
   b('b23', t('В зомби-апокалипсисе продержится', 'У зомбі-апокаліпсисі протримається', 'In a zombie apocalypse they’d last'),
     t('День', 'День', 'A day'), t('Неделю', 'Тиждень', 'A week'), t('Месяц', 'Місяць', 'A month'), t('Станет лидером', 'Стане лідером', 'Ends up leading the survivors')),
   b('b24', t('Что раздражает сильнее', 'Що дратує найбільше', 'What annoys them most'),
     t('Опоздания', 'Запізнення', 'Lateness'), t('Громкое чавканье', 'Гучне чавкання', 'Loud chewing'), t('Спойлеры', 'Спойлери', 'Spoilers'), t('Медленный интернет', 'Повільний інтернет', 'Slow internet')),
-  b('b25', t('Скажет «люблю» раньше партнёра?', 'Скаже «кохаю» раніше за партнера?', 'Would they say “I love you” first?'),
-    t('Да', 'Так', 'Yes'), t('Скорее нет', 'Навряд', 'Probably not'), t('Намёками', 'Натяками', 'Only in hints')),
+  only([3], b('b25', t('Скажет «люблю» раньше партнёра?', 'Скаже «кохаю» раніше за партнера?', 'Would they say “I love you” first?'),
+    t('Да', 'Так', 'Yes'), t('Скорее нет', 'Навряд', 'Probably not'), t('Намёками', 'Натяками', 'Only in hints'))),
   b('b26', t('Любимый напиток вечером', 'Улюблений напій увечері', 'Favorite evening drink'),
     t('Вино', 'Вино', 'Wine'), t('Коктейль', 'Коктейль', 'A cocktail'), t('Чай', 'Чай', 'Tea'), t('Лимонад', 'Лимонад', 'Lemonade')),
   b('b27', t('Если найдёт кошелёк на улице', 'Якщо знайде гаманець на вулиці', 'If they find a wallet on the street'),
@@ -74,10 +75,24 @@ export const BET_QUESTIONS: BetQuestion[] = [
     t('Нож', 'Ніж', 'A knife'), t('Книгу', 'Книжку', 'A book'), t('Меня', 'Мене', 'Me'), t('Телефон с зарядкой', 'Телефон із зарядкою', 'A charged phone')),
   b('b30', t('Утро или вечер?', 'Ранок чи вечір?', 'Morning or night?'),
     t('Жаворонок', 'Жайворонок', 'Early bird'), t('Сова', 'Сова', 'Night owl'), t('Голубь — по ситуации', 'Голуб — як коли', 'Depends on the day')),
+  only([1, 2], b('b31', t('Сколько нарядов примерено перед этим свиданием', 'Скільки образів приміряно перед цим побаченням', 'Outfits tried on before tonight'),
+    t('Один — и сразу в точку', 'Один — і одразу влучно', 'Just one, nailed it'), t('Два-три', 'Два-три', 'Two or three'), t('Больше трёх', 'Більше трьох', 'More than three'), t('Это секрет', 'Це секрет', 'That’s a secret'))),
+  only([1, 2], b('b32', t('Как оценит это место', 'Як оцінить це місце', 'Their verdict on this place'),
+    t('Вернётся снова', 'Повернеться ще', 'Will come back'), t('Нормально', 'Нормально', 'It’s fine'), t('Бывало и лучше', 'Бувало й краще', 'Seen better'))),
+  only([1, 2], b('b33', t('Чем занимается в свободный вечер буднего дня', 'Чим займається у вільний вечір буднього дня', 'A free weeknight evening'),
+    t('Спорт', 'Спорт', 'Working out'), t('Встречи с друзьями', 'Зустрічі з друзями', 'Seeing friends'), t('Сериал дома', 'Серіал удома', 'A show at home'), t('Своё хобби', 'Своє хобі', 'A hobby'))),
+  only([1, 2], b('b34', t('Что расскажет первым, если спросить про детство', 'Що розкаже першим, якщо запитати про дитинство', 'First thing they’d share about their childhood'),
+    t('Смешную историю', 'Смішну історію', 'A funny story'), t('Про семью', 'Про родину', 'Their family'), t('Про двор и друзей', 'Про подвір’я й друзів', 'The neighborhood and friends'), t('Сменит тему', 'Змінить тему', 'Change the subject'))),
+  only([2, 3], b('b35', t('Как ведёт себя, когда болеет', 'Як поводиться, коли хворіє', 'How they act when sick'),
+    t('Терпит молча', 'Терпить мовчки', 'Suffers in silence'), t('Нужна забота', 'Потрібна турбота', 'Needs looking after'), t('Лечится сериалами', 'Лікується серіалами', 'Cures it with TV shows'), t('Не признаётся до последнего', 'Не зізнається до останнього', 'Denies it till the end'))),
+  only([3], b('b36', t('Как мирится после ссоры', 'Як мириться після сварки', 'How they make up after a fight'),
+    t('Обнимет', 'Обійме', 'A hug'), t('Напишет сообщение', 'Напише повідомлення', 'Sends a text'), t('Пошутит', 'Пожартує', 'Makes a joke'), t('Подождёт, пока остынем', 'Почекає, поки охолонемо', 'Waits till we cool down'))),
+  only([3], b('b37', t('Что больше всего ценит в наших отношениях', 'Що найбільше цінує в наших стосунках', 'What they value most in us'),
+    t('Внимание', 'Увагу', 'Attention'), t('Юмор', 'Гумор', 'Humor'), t('Поддержку', 'Підтримку', 'Support'), t('Свободу', 'Свободу', 'Freedom'))),
 ];
 
 /** Forfeits for whoever loses the bet. Safe in public. */
-export const FORFEITS: L[] = [
+export const FORFEITS: Staged<L>[] = [
   t('Скажи партнёру три искренних комплимента', 'Скажи партнерові три щирі компліменти', 'Give your partner three sincere compliments'),
   t('Изобрази, как партнёр смеётся', 'Покажи, як сміється партнер', 'Imitate your partner’s laugh'),
   t('Расскажи свой самый неловкий момент', 'Розкажи свою найбільш ніякову історію', 'Share your most embarrassing moment'),
@@ -86,21 +101,24 @@ export const FORFEITS: L[] = [
   t('Придумай партнёру смешное прозвище на вечер', 'Вигадай партнерові смішне прізвисько на вечір', 'Give your partner a funny nickname for the night'),
   t('Спой партнёру строчку любой песни', 'Заспівай партнерові рядок будь-якої пісні', 'Sing your partner a line from any song'),
   t('Покажи последнее фото в галерее (можно пропустить)', 'Покажи останнє фото в галереї (можна пропустити)', 'Show the last photo in your gallery (you can skip)'),
-  t('Опиши ваше первое свидание как спортивный комментатор', 'Опиши ваше перше побачення як спортивний коментатор', 'Describe your first date like a sports commentator'),
-  t('Сделай партнёру лёгкий массаж рук 30 секунд', 'Зроби партнерові легкий масаж рук 30 секунд', 'Give your partner a 30-second hand massage'),
+  only([2, 3], t('Опиши ваше первое свидание как спортивный комментатор', 'Опиши ваше перше побачення як спортивний коментатор', 'Describe your first date like a sports commentator')),
+  only([2, 3], t('Сделай партнёру лёгкий массаж рук 30 секунд', 'Зроби партнерові легкий масаж рук 30 секунд', 'Give your partner a 30-second hand massage')),
   t('Признайся, что тебе понравилось в партнёре сразу', 'Зізнайся, що тобі сподобалося в партнері з першого погляду', 'Confess what you liked about your partner right away'),
   t('Изобрази любое животное — партнёр угадывает', 'Зобрази будь-яку тварину — партнер вгадує', 'Act out an animal — your partner guesses'),
   t('Расскажи анекдот (даже несмешной)', 'Розкажи анекдот (навіть несмішний)', 'Tell a joke (even a bad one)'),
   t('Отвечай на следующий вопрос только «да» или «нет»', 'Відповідай на наступне питання тільки «так» чи «ні»', 'Answer the next question with only “yes” or “no”'),
   t('Напиши партнёру милое сообщение прямо сейчас', 'Напиши партнерові миле повідомлення просто зараз', 'Text your partner something sweet right now'),
   t('Сделай комплимент официанту или бармену', 'Зроби комплімент офіціантові чи барменові', 'Compliment the waiter or bartender'),
-  t('Расскажи, какой была бы ваша свадьба в стиле фильма', 'Розкажи, яким було б ваше весілля, якби це був фільм', 'Pitch your future wedding as a movie'),
+  only([2, 3], t('Расскажи, какой была бы ваша свадьба в стиле фильма', 'Розкажи, яким було б ваше весілля, якби це був фільм', 'Pitch your future wedding as a movie')),
   t('Позволь партнёру выбрать тебе следующее блюдо', 'Дозволь партнерові обрати тобі наступну страву', 'Let your partner choose your next dish'),
   t('Скажи что-нибудь приятное партнёру на другом языке', 'Скажи партнерові щось приємне іншою мовою', 'Say something nice to your partner in another language'),
-  t('Изобрази партнёра в голодном настроении', 'Покажи партнера в голодному настрої', 'Imitate your partner when they’re hungry'),
+  only([2, 3], t('Изобрази партнёра в голодном настроении', 'Покажи партнера в голодному настрої', 'Imitate your partner when they’re hungry')),
   t('Придумай рифму к имени партнёра', 'Вигадай риму до імені партнера', 'Make up a rhyme for your partner’s name'),
   t('Поделись тайной безобидной слабостью', 'Зізнайся в одній невинній слабкості', 'Confess a harmless guilty pleasure'),
   t('Сделай селфи с самым смешным лицом', 'Зроби селфі з найсмішнішим обличчям', 'Take a selfie with your funniest face'),
-  t('Пообещай партнёру маленькую услугу на завтра', 'Пообіцяй партнерові завтра дрібну приємність', 'Promise your partner a small treat tomorrow'),
+  only([2, 3], t('Пообещай партнёру маленькую услугу на завтра', 'Пообіцяй партнерові завтра дрібну приємність', 'Promise your partner a small treat tomorrow')),
   t('Расскажи, какие мысли были перед этим свиданием', 'Розкажи, які думки були перед цим побаченням', 'Admit what you were thinking about before this date'),
+  only([1], t('Расскажи забавный факт о себе, которого нет в соцсетях', 'Розкажи кумедний факт про себе, якого немає в соцмережах', 'Share a fun fact about you that isn’t on social media')),
+  only([1], t('Опиши себя тремя эмодзи — партнёр угадывает почему', 'Опиши себе трьома емодзі — партнер вгадує чому', 'Describe yourself in three emojis — your partner guesses why')),
+  only([1, 2], t('Расскажи, как прошёл твой день, в стиле прогноза погоды', 'Розкажи, як минув твій день, у стилі прогнозу погоди', 'Tell how your day went as a weather forecast')),
 ];

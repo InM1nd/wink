@@ -49,6 +49,14 @@ export type RevealResult =
   /** itemId -> 'yes' (both yes) | 'maybe' (soft mode: yes+maybe or maybe+maybe) */
   | { kind: 'match'; matches: Record<string, 'yes' | 'maybe'> };
 
+/** How well the two already know each other: 1 just met (1–2 dates), 2 getting to know (3–10), 3 a couple. Picks the content. */
+export type Stage = 1 | 2 | 3;
+/** `stage` is optional: rooms saved before it existed lack it, and the menu asks for it first. */
+export interface Settings {
+  publicMode: boolean;
+  stage?: Stage;
+}
+
 export interface RoomState {
   code: string;
   hostId: PlayerId;
@@ -58,7 +66,7 @@ export interface RoomState {
   players: Player[];
   /** Server-only per-player data. */
   private: Record<PlayerId, { blocked: string[] }>;
-  settings: { publicMode: boolean };
+  settings: Settings;
   game: GameState;
   scores: Record<string, number>;
   /** Server-only: key -> playerId -> value. */
@@ -76,7 +84,7 @@ export interface RoomView {
   hostId: PlayerId;
   version: number;
   players: Player[];
-  settings: { publicMode: boolean };
+  settings: Settings;
   game: GameState;
   scores: Record<string, number>;
   /** key -> players that already submitted (values hidden). */
@@ -102,7 +110,7 @@ export interface Guard {
 
 export type Action =
   | { type: 'setProfile'; name?: string; ageOk?: boolean; blocked?: string[] }
-  | { type: 'setSettings'; publicMode?: boolean }
+  | { type: 'setSettings'; publicMode?: boolean; stage?: Stage }
   | {
       type: 'selectGame';
       gameId: GameId | null;
