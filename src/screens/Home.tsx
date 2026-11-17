@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { getName, setName } from '../lib/storage.ts';
 import { normalizeCode } from '../../shared/room.ts';
+import { buzz } from '../components/ui.tsx';
 
 export type HomeChoice =
   | { kind: 'create'; name: string }
   | { kind: 'join'; name: string; code: string }
-  | { kind: 'local'; names: [string, string] };
+  | { kind: 'local'; names: [string, string] }
+  | { kind: 'resume' };
 
 export function Home({
   onChoose,
@@ -13,101 +15,138 @@ export function Home({
   error,
   online,
   onInvite,
+  resume,
 }: {
   onChoose: (c: HomeChoice) => void;
   onInvite: () => void;
   presetCode?: string;
   error?: string;
   online: boolean;
+  /** Saved one-phone game, e.g. "Аня & Макс". */
+  resume?: string;
 }) {
   const [name, setNameState] = useState(getName());
   const [code, setCode] = useState(presetCode ?? '');
   const [mode, setMode] = useState<'main' | 'join' | 'local'>(presetCode ? 'join' : 'main');
   const [second, setSecond] = useState('');
+  const [nameHint, setNameHint] = useState(false);
+  const nameRef = useRef<HTMLInputElement>(null);
   const n = name.trim();
-  const remember = () => setName(n);
+
+  /** Runs `fn` with the name, or points at the empty name field instead of disabling buttons. */
+  const withName = (fn: (n: string) => void) => () => {
+    if (!n) {
+      setNameHint(true);
+      buzz(40);
+      nameRef.current?.focus();
+      return;
+    }
+    setName(n);
+    fn(n);
+  };
+  const submit = (fn: () => void) => (e: FormEvent) => (e.preventDefault(), fn());
 
   return (
-    <div className="screen stack">
+    <div className="screen stack home">
       <header className="hero">
         <span className="logo">Игры для двоих</span>
         <h1>Wink</h1>
         <p>Свидание станет веселее: два телефона, один QR-код.</p>
       </header>
-      {error && <p className="warn center">{error}</p>}
-      {!online && (
-        <p className="banner">
-          Сейчас можно играть на одном телефоне.
-        </p>
+      {error && <p className="banner">{error}</p>}
+
+      {resume && mode === 'main' && (
+        <button className="resume" onClick={() => onChoose({ kind: 'resume' })}>
+          <span className="resume-icon" aria-hidden="true">▶</span>
+          <span>
+            <b>Продолжить игру</b>
+            <span className="muted">{resume} · на одном телефоне</span>
+          </span>
+        </button>
       )}
-      <label className="field">
+
+      <label className={`field${nameHint && !n ? ' field-error' : ''}`}>
         <span>Как тебя зовут?</span>
-        <input value={name} onChange={(e) => setNameState(e.target.value)} placeholder="Имя" maxLength={24} />
+        <input
+          ref={nameRef}
+          value={name}
+          onChange={(e) => (setNameState(e.target.value), setNameHint(false))}
+          placeholder="Имя"
+          maxLength={24}
+          autoComplete="given-name"
+          enterKeyHint="done"
+        />
+        {nameHint && !n && <small role="alert">Сначала напиши имя — его увидит партнёр</small>}
       </label>
 
       {mode === 'main' && (
         <>
-          <button className="btn" disabled={!n || !online} onClick={() => (remember(), onChoose({ kind: 'create', name: n }))}>
-            Создать комнату
+          {online ? (
+            <>
+              <button className="btn" onClick={withName((n) => onChoose({ kind: 'create', name: n }))}>
+                Создать комнату
+              </button>
+              <button className="btn ghost" onClick={withName(() => setMode('join'))}>
+                Войти по коду
+              </button>
+            </>
+          ) : (
+            <p className="muted small-text center">Онлайн-режим недоступен — играем на одном телефоне.</p>
+          )}
+          <button className={`btn ${online ? 'ghost' : ''}`} onClick={withName(() => setMode('local'))}>
+            📱 Играть на одном телефоне
           </button>
-          <button className="btn ghost" disabled={!n || !online} onClick={() => setMode('join')}>
-            Войти по коду
-          </button>
-          <button className="btn ghost" disabled={!n} onClick={() => setMode('local')}>
-            Играть на одном телефоне
-          </button>
-          <p className="section-label">Или</p>
-          <button className="btn home-invite" onClick={() => (n && remember(), onInvite())}>
+          <div className="divider" role="separator">
+            <span>или</span>
+          </div>
+          <button className="btn home-invite" onClick={() => (n && setName(n), onInvite())}>
             💌 Пригласить на свидание
           </button>
         </>
       )}
 
       {mode === 'join' && (
-        <>
+        <form className="stack" onSubmit={submit(withName((n) => code.length >= 4 && onChoose({ kind: 'join', name: n, code })))}>
           <label className="field">
             <span>Код комнаты</span>
             <input
+              className="code-input"
               value={code}
               onChange={(e) => setCode(normalizeCode(e.target.value))}
-              placeholder="Например, K7QX"
+              placeholder="K7QX"
               autoCapitalize="characters"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="go"
               maxLength={8}
             />
           </label>
-          <button
-            className="btn"
-            disabled={!n || code.length < 4 || !online}
-            onClick={() => (remember(), onChoose({ kind: 'join', name: n, code }))}
-          >
+          <button className="btn" type="submit" disabled={code.length < 4 || !online}>
             Войти
           </button>
           {!presetCode && (
-            <button className="btn ghost small" onClick={() => setMode('main')}>
+            <button type="button" className="btn ghost small" onClick={() => setMode('main')}>
               Назад
             </button>
           )}
-        </>
+        </form>
       )}
 
       {mode === 'local' && (
-        <>
+        <form className="stack" onSubmit={submit(withName((n) => second.trim() && onChoose({ kind: 'local', names: [n, second.trim()] })))}>
           <label className="field">
             <span>Имя партнёра</span>
-            <input value={second} onChange={(e) => setSecond(e.target.value)} placeholder="Имя" maxLength={24} />
+            <input value={second} onChange={(e) => setSecond(e.target.value)} placeholder="Имя" maxLength={24} enterKeyHint="go" autoFocus />
           </label>
-          <p className="muted">Один телефон на двоих: в тайных раундах приложение попросит передать телефон.</p>
-          <button
-            className="btn"
-            disabled={!n || !second.trim()}
-            onClick={() => (remember(), onChoose({ kind: 'local', names: [n, second.trim()] }))}
-          >
+          <p className="muted small-text">В тайных раундах приложение попросит передать телефон и закроет экран.</p>
+          <button className="btn" type="submit" disabled={!second.trim()}>
             Начать
           </button>
-          <button className="btn ghost small" onClick={() => setMode('main')}>
+          <button type="button" className="btn ghost small" onClick={() => setMode('main')}>
             Назад
           </button>
-        </>
+        </form>
       )}
     </div>
   );

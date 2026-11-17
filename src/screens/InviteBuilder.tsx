@@ -31,7 +31,12 @@ export function InviteBuilder({ from, draft, onBack }: { from: string; draft?: P
   return (
     <div className="screen stack fade-in">
       <header className="topbar">
-        <button className="link" onClick={onBack}>← Назад</button>
+        <button className="back-btn" onClick={onBack}>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          Назад
+        </button>
         <span className="room-code">Приглашение</span>
         <span />
       </header>
@@ -89,9 +94,11 @@ export function InviteBuilder({ from, draft, onBack }: { from: string; draft?: P
           <InviteCard inv={inv} />
         </>
       )}
-      <button className="btn" disabled={!ready} onClick={send}>Отправить приглашение 💌</button>
-      {!ready && <p className="muted center small-text">Заполни имя и что делаем</p>}
-      {status && <p className="ok center" role="status">{status}</p>}
+      <div className="sticky-cta">
+        {status && <p className="ok center" role="status">{status}</p>}
+        <button className="btn" disabled={!ready} onClick={send}>Отправить приглашение 💌</button>
+        {!ready && <p className="muted center small-text">Заполни имя и что делаем</p>}
+      </div>
       {manual && <ManualCopy text={manual} />}
 
       {sentList.length > 0 && (
