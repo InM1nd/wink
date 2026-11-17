@@ -7,8 +7,8 @@ import { useT } from '../i18n/I18n.tsx';
 import { shareOrCopy } from '../lib/share.ts';
 import { Burst, buzz } from '../components/ui.tsx';
 
-/** The invitation itself. `compact` = small live preview in the builder (empty fields show placeholders). */
-export function InviteCard({ inv, compact = false }: { inv: Invite; compact?: boolean }) {
+/** The invitation itself (empty fields show placeholders, for the builder preview). */
+export function InviteCard({ inv }: { inv: Invite }) {
   const { t, when: fmtWhen } = useT();
   const when = inviteWhen(inv, fmtWhen);
   const rows: { icon: string; label: string; value: ReactNode }[] = [];
@@ -17,9 +17,7 @@ export function InviteCard({ inv, compact = false }: { inv: Invite; compact?: bo
     rows.push({
       icon: '📍',
       label: t('card.where'),
-      value: compact ? (
-        inv.place
-      ) : (
+      value: (
         <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(inv.place)}`} target="_blank" rel="noreferrer">
           {inv.place}
         </a>
@@ -28,7 +26,7 @@ export function InviteCard({ inv, compact = false }: { inv: Invite; compact?: bo
   if (inv.dress) rows.push({ icon: '👗', label: t('card.dress'), value: inv.dress });
 
   return (
-    <article className={`invite-card${compact ? ' compact' : ''}`}>
+    <article className="invite-card">
       <div className="invite-stamp" aria-hidden="true">
         {inv.emoji || '💌'}
       </div>

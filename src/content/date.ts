@@ -4,11 +4,11 @@ const t = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
 
 export const DATE_QUESTIONS: { prompt: L; options: L[] }[] = [
   {
-    prompt: t('Как бы ты продолжил(а) этот вечер?', 'Як би ти продовжив(ла) цей вечір?', 'How would you continue this evening?'),
+    prompt: t('Как продолжим этот вечер?', 'Як продовжимо цей вечір?', 'How would you continue this evening?'),
     options: [t('Остаться на десерт', 'Залишитися на десерт', 'Stay for dessert'), t('Прогуляться без маршрута', 'Погуляти без маршруту', 'Wander with no plan'), t('Взять вкусное и устроить кино дома', 'Взяти смаколиків і влаштувати кіно вдома', 'Grab snacks and have a movie night at home')],
   },
   {
-    prompt: t('Какое свидание ты бы выбрал(а) на следующий раз?', 'Яке побачення ти б обрав(ла) наступного разу?', 'Which date would you pick next time?'),
+    prompt: t('Какое свидание выберешь в следующий раз?', 'Яке побачення обереш наступного разу?', 'Which date would you pick next time?'),
     options: [t('Завтрак без спешки', 'Сніданок без поспіху', 'A slow breakfast'), t('Поездка в незнакомое место', 'Поїздка в незнайоме місце', 'A trip somewhere new'), t('Вечер настолок дома', 'Вечір настолок удома', 'Board games at home')],
   },
   {
@@ -20,11 +20,11 @@ export const DATE_QUESTIONS: { prompt: L; options: L[] }[] = [
     options: [t('Кофе и что-нибудь вкусное', 'Кава й щось смачненьке', 'Coffee and a treat'), t('Спонтанное приглашение на прогулку', 'Спонтанне запрошення на прогулянку', 'A spur-of-the-moment walk'), t('Плейлист к этому вечеру', 'Плейлист до цього вечора', 'A playlist for tonight')],
   },
   {
-    prompt: t('Что ты хотел(а) бы попробовать вместе?', 'Що ти хотів(ла) б спробувати разом?', 'What would you like to try together?'),
+    prompt: t('Что хочется попробовать вместе?', 'Що хочеться спробувати разом?', 'What would you like to try together?'),
     options: [t('Приготовить блюдо, которого оба боимся', 'Приготувати страву, за яку обоє боїмося братися', 'Cook a dish we’re both scared of'), t('Сходить на занятие по керамике', 'Піти на заняття з кераміки', 'Take a pottery class'), t('Выбрать поезд вслепую и уехать на день', 'Обрати потяг навмання й поїхати на день', 'Pick a random train and go for a day')],
   },
   {
-    prompt: t('Какой маленький ритуал ты бы придумал(а) для нас?', 'Який маленький ритуал ти б вигадав(ла) для нас?', 'What little ritual would you invent for us?'),
+    prompt: t('Какой маленький ритуал придумаем для нас?', 'Який маленький ритуал вигадаємо для нас?', 'What little ritual would you invent for us?'),
     options: [t('Один новый рецепт по воскресеньям', 'Один новий рецепт щонеділі', 'A new recipe every Sunday'), t('Фото с каждого свидания', 'Фото з кожного побачення', 'A photo from every date'), t('По очереди придумывать планы на вечер', 'По черзі вигадувати плани на вечір', 'Take turns planning the evening')],
   },
 ];

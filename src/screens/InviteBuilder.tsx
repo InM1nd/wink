@@ -8,7 +8,7 @@ import { loadJson, saveJson } from '../lib/storage.ts';
 import { randomId } from '../lib/random.ts';
 import { shareOrCopy } from '../lib/share.ts';
 import { BackLayer } from '../lib/back.ts';
-import { buzz } from '../components/ui.tsx';
+import { Sheet, buzz } from '../components/ui.tsx';
 import { InviteCard, ManualCopy } from './InviteView.tsx';
 import { useT } from '../i18n/I18n.tsx';
 
@@ -149,7 +149,7 @@ export function InviteBuilder({
         </div>
       )}
 
-      {step < 3 && <InviteCard inv={inv} compact />}
+      {step < 3 && <MiniPreview inv={inv} />}
 
       {step === 0 && (
         <div className="stack fade-in" key="s0">
@@ -295,5 +295,30 @@ export function InviteBuilder({
         </>
       )}
     </div>
+  );
+}
+
+/** Slim preview bar while filling the steps; the full card opens in a sheet (the review step shows it in full). */
+function MiniPreview({ inv }: { inv: Invite }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="mini-preview" onClick={() => setOpen(true)}>
+        <span className="mini-stamp" aria-hidden="true">
+          {inv.emoji || '💌'}
+        </span>
+        <span className="mini-text">
+          <b>{inv.plan || '…'}</b>
+          <small>{inv.to ? t('card.inviteYouTo', { name: inv.to }) : t('card.inviteYou')}</small>
+        </span>
+        <span className="mini-cta">{t('inv.peek')}</span>
+      </button>
+      {open && (
+        <Sheet title={t('inv.preview', { name: inv.to || '…' })} onClose={() => setOpen(false)}>
+          <InviteCard inv={inv} />
+        </Sheet>
+      )}
+    </>
   );
 }

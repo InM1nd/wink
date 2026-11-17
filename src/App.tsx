@@ -11,7 +11,7 @@ import { GameMenu, adultReady } from './screens/GameMenu.tsx';
 import { AdultSetup } from './screens/AdultSetup.tsx';
 import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
-import { Card } from './components/ui.tsx';
+import { Card, Sheet } from './components/ui.tsx';
 import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
 import { InviteBuilder } from './screens/InviteBuilder.tsx';
 import { InviteByCode, InviteView } from './screens/InviteView.tsx';
@@ -133,7 +133,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [state, setState] = useState<TransportState>({ status: 'connecting', view: null, clockOffset: 0, error: null, waitingForHost: false });
   const [handoffTo, setHandoffTo] = useState<string | null>(null);
   const [adultFor, setAdultFor] = useState<GameId | 'edit' | null>(null);
-  const [showRules, setShowRules] = useState(true);
+  const [showRules, setShowRules] = useState(false);
   const [evening, setEvening] = useState(false);
   const { t, tl, terr } = useT();
   useEffect(() => transport.subscribe(setState), [transport]);
@@ -264,16 +264,21 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
           <h2>
             {game.emoji} {t(gameKeys(game.id).title)}
           </h2>
-          <button className="btn ghost small" onClick={() => setShowRules((s) => !s)}>
-            {showRules ? t('c.hideRules') : t('c.rules')}
+          <button className="icon-btn" onClick={() => setShowRules(true)} aria-label={t('c.rules')}>
+            ?
           </button>
         </div>
         {showRules && (
-          <Card className="rules">
-            <ul>{tl(gameKeys(game.id).rules).map((r) => <li key={r}>{r}</li>)}</ul>
-          </Card>
+          <Sheet title={t('c.rules')} onClose={() => setShowRules(false)}>
+            <ul className="rules">{tl(gameKeys(game.id).rules).map((r) => <li key={r}>{r}</li>)}</ul>
+            <button className="btn" onClick={() => setShowRules(false)}>
+              {t('c.gotIt')}
+            </button>
+          </Sheet>
         )}
-        <game.Component />
+        <div className="game-body">
+          <game.Component />
+        </div>
       </>
     );
   }

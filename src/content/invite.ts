@@ -23,5 +23,5 @@ export const INVITE_NOTES: L[] = [
   t('Очень жду встречи с тобой.', 'Дуже чекаю на зустріч із тобою.', 'Can’t wait to see you.'),
   t('Освободи вечер — будет весело.', 'Звільни вечір — буде весело.', 'Keep the evening free — it’ll be fun.'),
   t('Обещаю: скучно не будет.', 'Обіцяю: нудно не буде.', 'I promise it won’t be boring.'),
-  t('Придумал(а) кое-что особенное.', 'Я придумав(ла) дещо особливе.', 'I’ve planned something special.'),
+  t('У меня есть идея на вечер.', 'У мене є ідея на вечір.', 'I’ve planned something special.'),
 ];

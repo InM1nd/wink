@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import QRCode from 'qrcode';
 import { useGame } from '../games/engine.tsx';
 import { useT } from '../i18n/I18n.tsx';
+import { useBackLayer } from '../lib/back.ts';
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`card ${className}`}>{children}</div>;
@@ -118,6 +119,21 @@ export function Burst({ count = 26 }: { count?: number }) {
           {p.g}
         </i>
       ))}
+    </div>,
+    document.body,
+  );
+}
+
+/** Bottom sheet over the screen (rules, details). Back button and backdrop tap close it. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useBackLayer(true, onClose);
+  return createPortal(
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+        <span className="sheet-grip" aria-hidden="true" />
+        <h3>{title}</h3>
+        {children}
+      </div>
     </div>,
     document.body,
   );
