@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Action } from '../../../shared/types.ts';
 import { SYNC_PENALTIES, SYNC_WORDS } from '../../content/sync.ts';
-import { forStage } from '../../content/stage.ts';
+import { deckFor } from '../../content/stage.ts';
 import { pick, shuffled } from '../../lib/random.ts';
 import { normalizeWord } from '../../lib/text.ts';
 import { guarded, hasSubmitted, revealedValues, useGame, useTimeLeft } from '../engine.tsx';
@@ -52,7 +52,7 @@ export function SyncGame() {
 
   const match = answers ? normalizeWord(answers[me.id] ?? '') === normalizeWord(answers[partner.id] ?? '') : false;
   const accepted = match || room.game.data[`ok:${r}`] === true;
-  const penalty = tr(pick(forStage(SYNC_PENALTIES, room.settings.stage), room.game.seed, r));
+  const penalty = tr(pick(deckFor(SYNC_PENALTIES, room.settings), room.game.seed, r));
 
   const next = (skipped = false) => {
     const last = r + 1 >= SYNC_ROUNDS;

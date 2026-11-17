@@ -1,5 +1,5 @@
 import type { L } from '../i18n/lang.ts';
-import { only, type Staged } from './stage.ts';
+import { hot, only, type Staged } from './stage.ts';
 
 /** «Синхрон»: words for associations and penalties for a mismatch (safe in public). */
 const w = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
@@ -18,7 +18,7 @@ export const SYNC_WORDS: L[] = [
 ];
 
 export const SYNC_PENALTIES: Staged<L>[] = [
-  w('Оба: 10 секунд смотрите друг другу в глаза без смеха', 'Обоє: 10 секунд дивіться одне одному в очі без сміху', 'Both: look into each other’s eyes for 10 seconds without laughing'),
+  hot(2, w('Оба: 10 секунд смотрите друг другу в глаза без смеха', 'Обоє: 10 секунд дивіться одне одному в очі без сміху', 'Both: look into each other’s eyes for 10 seconds without laughing')),
   w('Скажите друг другу по одному комплименту', 'Зробіть одне одному по компліменту', 'Give each other one compliment'),
   w('Изобразите вдвоём любое животное — партнёры угадывают друг друга', 'Кожен показує тварину, а інший вгадує', 'Each act out an animal — and guess each other’s'),
   w('Сделайте общее смешное селфи', 'Зробіть спільне смішне селфі', 'Take a silly selfie together'),
@@ -38,11 +38,21 @@ export const SYNC_PENALTIES: Staged<L>[] = [
   w('Опишите друг друга тремя словами', 'Опишіть одне одного трьома словами', 'Describe each other in three words'),
   only([2, 3], w('Каждый называет любимое воспоминание с другим', 'Пригадайте по одному улюбленому спільному спогаду', 'Each share a favorite memory of the two of you')),
   w('Изобразите пару из рекламы йогурта', 'Зобразіть пару з реклами йогурту', 'Act like a couple in a yogurt commercial'),
-  only([2, 3], w('Пять секунд держитесь за руки и молчите', 'П’ять секунд тримайтеся за руки й мовчіть', 'Hold hands in silence for five seconds')),
+  hot(2, only([2, 3], w('Пять секунд держитесь за руки и молчите', 'П’ять секунд тримайтеся за руки й мовчіть', 'Hold hands in silence for five seconds'))),
   w('Каждый признаётся в одной безобидной странной привычке', 'Зізнайтеся в одній дивній, але безневинній звичці', 'Each confess one weird (but harmless) habit'),
   w('Сделайте друг другу «интервью» из одного вопроса', 'Влаштуйте одне одному міні-інтерв’ю — по одному питанню', 'Interview each other — one question each'),
   w('Придумайте вашу общую суперсилу', 'Вигадайте вашу спільну суперсилу', 'Invent your shared superpower'),
   w('Следующий ход делает тот, кто дольше не моргнёт', 'Влаштуйте переглядки: хто довше не кліпне, той ходить наступним', 'Staring contest: whoever blinks last goes next'),
   only([1, 2], w('Каждый рассказывает о самой странной своей подработке', 'Кожен розповідає про свою найдивнішу підробітку', 'Each tells about their weirdest job')),
   only([1, 2], w('Назовите по одному любимому месту в городе', 'Назвіть по одному улюбленому місцю в місті', 'Each name a favorite spot in town')),
+  hot(2, w('Поцелуйте друг друга в щёку одновременно', 'Поцілуйте одне одного в щоку одночасно', 'Kiss each other on the cheek at the same time')),
+  hot(2, w('Скажите, что первым понравилось друг в друге', 'Скажіть, що першим сподобалося одне в одному', 'Say what you liked first about each other')),
+  hot(2, w('Обнимитесь на 10 секунд', 'Обійміться на 10 секунд', 'Hug for 10 seconds')),
+  hot(2, w('Каждый делает самый флиртующий взгляд — второй ставит оценку', 'Кожен робить найфліртовіший погляд — інший ставить оцінку', 'Each give your flirtiest look — the other rates it')),
+  hot(3, only([2, 3], w('Поцелуйтесь — по-настоящему, без спешки', 'Поцілуйтеся — по-справжньому, без поспіху', 'Kiss — for real, no rush'))),
+  hot(3, only([2, 3], w('Каждый шёпотом говорит, чего хочет после свидания', 'Кожен пошепки каже, чого хоче після побачення', 'Each whisper what you want after this date'))),
+  hot(3, only([3], w('Признайтесь, о чём подумали, когда впервые остались наедине', 'Зізнайтеся, про що подумали, коли вперше залишилися наодинці', 'Confess what you thought the first time you were alone together'))),
+  hot(3, only([2, 3], w('Каждый называет самое привлекательное в другом', 'Кожен називає найпривабливіше в іншому', 'Each name the most attractive thing about the other'))),
+  hot(3, only([2, 3], w('Минуту держитесь за руки под столом', 'Хвилину тримайтеся за руки під столом', 'Hold hands under the table for a minute'))),
+  hot(3, only([2, 3], w('Каждый говорит, какой поцелуй сегодня был бы идеальным', 'Кожен каже, який поцілунок сьогодні був би ідеальним', 'Each describe tonight’s perfect kiss'))),
 ];

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Action, PlayerId } from '../../../shared/types.ts';
 import { BET_QUESTIONS, FORFEITS } from '../../content/bets.ts';
-import { forStage } from '../../content/stage.ts';
+import { deckFor } from '../../content/stage.ts';
 import { pick, shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
 import { useT } from '../../i18n/I18n.tsx';
@@ -24,7 +24,7 @@ export function BetsGame() {
   const subjectId = room.players[r % 2].id;
   const subject = room.players.find((p) => p.id === subjectId)!;
   const iAmSubject = subjectId === me.id;
-  const deck = forStage(BET_QUESTIONS, room.settings.stage);
+  const deck = deckFor(BET_QUESTIONS, room.settings);
   const q = shuffled(deck, room.game.seed)[r % deck.length];
   const myChips = room.scores[chipsKey(me.id)] ?? 0;
   const [choice, setChoice] = useState<number | null>(null);
@@ -96,7 +96,7 @@ export function BetsGame() {
         </p>
         <p className={right ? 'ok big' : 'warn big'}>{t(right ? 'bets.right' : 'bets.wrong', { n: pred.bet })}</p>
         <p className="muted">{t('bets.forfeitFor', { name: loser.name })}</p>
-        <p className="task">{tr(pick(forStage(FORFEITS, room.settings.stage), room.game.seed, r))}</p>
+        <p className="task">{tr(pick(deckFor(FORFEITS, room.settings), room.game.seed, r))}</p>
         <button className="btn" onClick={() => next()}>
           {t('c.next')}
         </button>

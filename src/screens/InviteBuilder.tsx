@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS } from '../content/invite.ts';
-import { emptyInvite, whenText, type Invite, type InviteReply } from '../invite/invite.ts';
+import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS, INVITE_PLANS_SHOWN } from '../content/invite.ts';
+import { INVITE_THEMES, emptyInvite, inviteTheme, whenText, type Invite, type InviteReply } from '../invite/invite.ts';
 import { publishInvite } from '../invite/store.ts';
 import { loadSent, refreshSent, rememberSent, type SentInvite } from '../invite/sent.ts';
 import { getInviteStore } from '../net/config.ts';
@@ -48,6 +48,7 @@ export function InviteBuilder({
   const [copied, setCopied] = useState(false);
   const [manual, setManual] = useState('');
   const [sentList, setSentList] = useState<SentInvite[]>(loadSent);
+  const [moreIdeas, setMoreIdeas] = useState(false);
   const set = (patch: Partial<Invite>) => setInv((v) => ({ ...v, ...patch }));
   const ready = !!(inv.from.trim() && inv.plan.trim());
 
@@ -98,6 +99,15 @@ export function InviteBuilder({
       setManual(url);
     }
   };
+
+  const randomIdea = () => {
+    const any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+    const p = any(INVITE_PLANS);
+    set({ plan: tr(p.label), emoji: p.emoji, dress: tr(any(INVITE_DRESS)), note: tr(any(INVITE_NOTES)) });
+    buzz(20);
+  };
+  const planIndex = INVITE_PLANS.findIndex((p) => tr(p.label) === inv.plan);
+  const plans = moreIdeas || planIndex >= INVITE_PLANS_SHOWN ? INVITE_PLANS : INVITE_PLANS.slice(0, INVITE_PLANS_SHOWN);
 
   const startOver = () => {
     setInv(emptyInvite(inv.from));
@@ -164,15 +174,25 @@ export function InviteBuilder({
             </label>
           </div>
           <div className="plan-grid">
-            {INVITE_PLANS.map((p) => (
+            {plans.map((p) => (
               <button key={p.emoji} className={`plan-tile${inv.plan === tr(p.label) ? ' on' : ''}`} onClick={() => set({ plan: tr(p.label), emoji: p.emoji })}>
                 <span aria-hidden="true">{p.emoji}</span>
                 {tr(p.label)}
               </button>
             ))}
           </div>
+          <div className="row chips">
+            {plans.length < INVITE_PLANS.length && (
+              <button className="chip" onClick={() => setMoreIdeas(true)}>
+                {t('inv.more')}
+              </button>
+            )}
+            <button className="chip" onClick={randomIdea}>
+              {t('inv.random')}
+            </button>
+          </div>
           <input
-            value={INVITE_PLANS.some((p) => tr(p.label) === inv.plan) ? '' : inv.plan}
+            value={planIndex >= 0 ? '' : inv.plan}
             onChange={(e) => set({ plan: e.target.value, emoji: '💌' })}
             placeholder={t('inv.planPh')}
             maxLength={60}
@@ -224,11 +244,29 @@ export function InviteBuilder({
               </button>
             ))}
           </div>
+          <label className="toggle">
+            <input type="checkbox" checked={inv.tease === '1'} onChange={(e) => set({ tease: e.target.checked ? '1' : '' })} />
+            <span>
+              {t('inv.tease')}
+              <br />
+              <span className="muted small-text">{t('inv.teaseHint')}</span>
+            </span>
+          </label>
         </div>
       )}
 
       {step === 3 && (
         <div className="stack fade-in" key="s3">
+          {!sent && (
+            <div className="theme-row" role="radiogroup" aria-label={t('inv.theme')}>
+              {INVITE_THEMES.map((th) => (
+                <button key={th} role="radio" aria-checked={inviteTheme(inv) === th} className={`theme-swatch sw-${th}${inviteTheme(inv) === th ? ' on' : ''}`} onClick={() => set({ theme: th === 'classic' ? '' : th })}>
+                  <span aria-hidden="true" />
+                  {t(`theme.${th}`)}
+                </button>
+              ))}
+            </div>
+          )}
           <InviteCard inv={inv} />
           {sent && (
             <div className="link-box">
