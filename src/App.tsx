@@ -12,9 +12,10 @@ import { AdultSetup } from './screens/AdultSetup.tsx';
 import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
 import { Card } from './components/ui.tsx';
-import { decodeInvite } from './invite/invite.ts';
+import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
 import { InviteBuilder } from './screens/InviteBuilder.tsx';
 import { InviteView } from './screens/InviteView.tsx';
+import { ReplyView } from './screens/InviteReply.tsx';
 import { EveningCard } from './screens/EveningCard.tsx';
 import { summarize } from './games/summaries.ts';
 
@@ -34,6 +35,11 @@ function codeFromPath(): string | undefined {
   return m ? normalizeCode(m[1]) : undefined;
 }
 
+function replyFromPath() {
+  const m = location.pathname.match(/^\/a\/([A-Za-z0-9_-]+)/);
+  return m ? decodeReply(m[1]) : null;
+}
+
 function inviteFromPath() {
   const m = location.pathname.match(/^\/i\/([A-Za-z0-9_-]+)/);
   return m ? decodeInvite(m[1]) : null;
@@ -42,7 +48,8 @@ function inviteFromPath() {
 export function App() {
   const [transport, setTransport] = useState<Transport | null>(null);
   const [invite, setInvite] = useState(inviteFromPath);
-  const [building, setBuilding] = useState(false);
+  const [reply, setReply] = useState(replyFromPath);
+  const [building, setBuilding] = useState<false | Partial<Invite>>(false);
   const [homeError, setHomeError] = useState<string>();
   const presetCode = codeFromPath();
 
@@ -71,10 +78,12 @@ export function App() {
     if (transport instanceof RealtimeTransport) history.replaceState(null, '', '/');
   }
 
-  const home = () => (history.replaceState(null, '', '/'), setInvite(null), setBuilding(false));
+  const home = () => (history.replaceState(null, '', '/'), setInvite(null), setReply(null), setBuilding(false));
+  if (!transport && building) return <InviteBuilder from={getName()} draft={building} onBack={home} />;
+  if (!transport && reply)
+    return <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding(draft))} />;
   if (!transport && invite) return <InviteView inv={invite} onHome={home} />;
-  if (!transport && building) return <InviteBuilder from={getName()} onBack={home} />;
-  if (!transport) return <Home onInvite={() => setBuilding(true)} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
+  if (!transport) return <Home onInvite={() => setBuilding({})} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
   return <Room transport={transport} onLeave={leave} />;
 }
 

@@ -356,3 +356,12 @@ textarea { resize: vertical; min-height: 84px; }
 .story-emoji { font-size: 26px; line-height: 1; }
 .story-empty { color: #7a5257; font-size: 14px; }
 .story-foot { margin: 0; padding: 12px; text-align: center; font: italic 600 18px var(--display); color: var(--cream); }
+.sent-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sent-list li { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 16px; background: #fff4e30d; border: 1px solid var(--card-edge); }
+.sent-list li > span:first-child { font-size: 26px; }
+.sent-list li > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.sent-list b { font: 600 17px var(--display); }
+.sent-list .muted { font-size: 13px; overflow-wrap: anywhere; }
+.sent-status { flex: none; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff4e31a; color: var(--muted); }
+.sent-status.yes { background: var(--ok); color: #10251a; }
+.sent-status.later { background: var(--warn); color: #2a1a05; }

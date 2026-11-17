@@ -10,7 +10,7 @@ import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
 import { whoTally } from '../src/games/who/logic.ts';
-import { decodeInvite, emptyInvite, encodeInvite, inviteIcs } from '../src/invite/invite.ts';
+import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, inviteIcs, makeReply, toBase64Url } from '../src/invite/invite.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
@@ -252,6 +252,14 @@ async function main() {
   check(decodeInvite('%%%') === null && decodeInvite(encodeInvite({ ...inv, plan: '' })) === null, 'broken or empty invites are rejected');
   const tampered = decodeInvite(encodeInvite({ ...inv, note: 'x'.repeat(5000), date: 'tomorrow' }))!;
   check(tampered.note.length === 240 && tampered.date === '', 'oversized or malformed fields are trimmed');
+  const oldLink = toBase64Url(JSON.stringify(['Аня', 'Макс', 'Кино', '🎬', '', '', '', '', '']));
+  check(decodeInvite(oldLink)?.plan === 'Кино' && decodeInvite(oldLink)?.id === '', 'invite links from before ids still open');
+  const withId = { ...inv, id: 'a1b2c3d4' };
+  const later = makeReply(withId, 'Макс', 'later', { newDate: '2026-11-22', newTime: '18:00', note: 'В субботу не могу — давай в воскресенье «Ёлка»?' });
+  const back = decodeReply(encodeReply(later));
+  check(JSON.stringify(back) === JSON.stringify(later) && back?.id === 'a1b2c3d4' && back.to === 'Аня', 'reply round trip keeps proposal, note and invite id');
+  check(makeReply(withId, 'Макс', 'yes', { newDate: '2026-11-22' }).newDate === '', '"yes" reply carries no proposed date');
+  check(decodeReply(encodeReply({ ...later, answer: 'maybe' as 'yes' })) === null && decodeReply('%%') === null, 'unknown answer or broken reply link is rejected');
   check(inviteIcs(inv)?.includes('DTSTART:20261121T193000') === true && inviteIcs({ ...inv, date: '' }) === null, 'calendar file uses the invite date and time');
 
   a.t.close();

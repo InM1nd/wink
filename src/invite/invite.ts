@@ -11,19 +11,22 @@ export interface Invite {
   time: string;
   dress: string;
   note: string;
+  /** Short random id so the sender can match a reply to what they sent. '' in links made before replies existed. */
+  id: string;
 }
 
-const LIMITS: Record<keyof Invite, number> = { from: 24, to: 24, plan: 60, emoji: 8, place: 80, date: 10, time: 5, dress: 40, note: 240 };
+// Order matters (positional link format): only ever append new keys.
+const LIMITS: Record<keyof Invite, number> = { from: 24, to: 24, plan: 60, emoji: 8, place: 80, date: 10, time: 5, dress: 40, note: 240, id: 12 };
 const KEYS = Object.keys(LIMITS) as (keyof Invite)[];
 
-export const emptyInvite = (from = ''): Invite => ({ from, to: '', plan: '', emoji: '💌', place: '', date: '', time: '', dress: '', note: '' });
+export const emptyInvite = (from = ''): Invite => ({ from, to: '', plan: '', emoji: '💌', place: '', date: '', time: '', dress: '', note: '', id: '' });
 
-function toBase64Url(text: string): string {
+export function toBase64Url(text: string): string {
   const bin = Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('');
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64Url(data: string): string {
+export function fromBase64Url(data: string): string {
   const bin = atob(data.replace(/-/g, '+').replace(/_/g, '/'));
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
@@ -35,6 +38,7 @@ export function cleanInvite(raw: unknown): Invite | null {
   for (const k of KEYS) out[k] = typeof src[k] === 'string' ? (src[k] as string).trim().slice(0, LIMITS[k]) : '';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date)) out.date = '';
   if (!/^\d{2}:\d{2}$/.test(out.time)) out.time = '';
+  if (!/^[A-Za-z0-9-]*$/.test(out.id)) out.id = '';
   return out.from && out.plan ? out : null;
 }
 
@@ -83,3 +87,71 @@ export function inviteIcs(inv: Invite): string | null {
     'END:VEVENT', 'END:VCALENDAR',
   ].filter(Boolean).join('\r\n');
 }
+
+// ---------- reply (`/a/<data>`): travels back through the chat, renders on its own ----------
+
+export type ReplyAnswer = 'yes' | 'later';
+
+export interface InviteReply {
+  /** Invite id ('' for old invites). */
+  id: string;
+  answer: ReplyAnswer;
+  /** Who answers (the invitee). */
+  by: string;
+  /** Who invited. */
+  to: string;
+  plan: string;
+  emoji: string;
+  place: string;
+  date: string;
+  time: string;
+  /** "Давай в другой день": optional proposed date/time. */
+  newDate: string;
+  newTime: string;
+  note: string;
+}
+
+const REPLY_LIMITS: Record<keyof InviteReply, number> = {
+  id: 12, answer: 5, by: 24, to: 24, plan: 60, emoji: 8, place: 80, date: 10, time: 5, newDate: 10, newTime: 5, note: 140,
+};
+const REPLY_KEYS = Object.keys(REPLY_LIMITS) as (keyof InviteReply)[];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}$/;
+
+export function makeReply(inv: Invite, by: string, answer: ReplyAnswer, extra: { newDate?: string; newTime?: string; note?: string } = {}): InviteReply {
+  return {
+    id: inv.id, answer, by: by || inv.to || 'Партнёр', to: inv.from, plan: inv.plan, emoji: inv.emoji, place: inv.place,
+    date: inv.date, time: inv.time,
+    newDate: answer === 'later' ? (extra.newDate ?? '') : '', newTime: answer === 'later' ? (extra.newTime ?? '') : '',
+    note: extra.note ?? '',
+  };
+}
+
+export function cleanReply(raw: unknown): InviteReply | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const src = raw as Record<string, unknown>;
+  const out = {} as InviteReply;
+  for (const k of REPLY_KEYS) (out as unknown as Record<string, string>)[k] = typeof src[k] === 'string' ? (src[k] as string).trim().slice(0, REPLY_LIMITS[k]) : '';
+  if (out.answer !== 'yes' && out.answer !== 'later') return null;
+  for (const k of ['date', 'newDate'] as const) if (!DATE_RE.test(out[k])) out[k] = '';
+  for (const k of ['time', 'newTime'] as const) if (!TIME_RE.test(out[k])) out[k] = '';
+  if (!/^[A-Za-z0-9-]*$/.test(out.id)) out.id = '';
+  return out.by && out.plan ? out : null;
+}
+
+export const encodeReply = (r: InviteReply) => toBase64Url(JSON.stringify(REPLY_KEYS.map((k) => r[k])));
+
+export function decodeReply(data: string): InviteReply | null {
+  try {
+    const arr: unknown = JSON.parse(fromBase64Url(data));
+    if (!Array.isArray(arr)) return null;
+    return cleanReply(Object.fromEntries(REPLY_KEYS.map((k, i) => [k, arr[i]])));
+  } catch {
+    return null;
+  }
+}
+
+export const replyLink = (origin: string, r: InviteReply) => `${origin}/a/${encodeReply(r)}`;
+
+/** Same formatting as inviteWhen for arbitrary date/time. */
+export const whenText = (date: string, time: string) => inviteWhen({ ...emptyInvite(), date, time });
