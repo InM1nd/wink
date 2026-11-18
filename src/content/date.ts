@@ -1,9 +1,9 @@
 import type { L } from '../i18n/lang.ts';
-import type { Stage } from '../../shared/types.ts';
+import type { Spice, Stage } from '../../shared/types.ts';
 
 const t = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
 
-export const DATE_QUESTIONS: { prompt: L; options: L[]; stages?: readonly Stage[] }[] = [
+export const DATE_QUESTIONS: { prompt: L; options: L[]; stages?: readonly Stage[]; spice?: Spice }[] = [
   {
     prompt: t('Как продолжим этот вечер?', 'Як продовжимо цей вечір?', 'How would you continue this evening?'),
     options: [t('Остаться на десерт', 'Залишитися на десерт', 'Stay for dessert'), t('Прогуляться без маршрута', 'Погуляти без маршруту', 'Wander with no plan'), t('Взять вкусное и устроить кино дома', 'Взяти смаколиків і влаштувати кіно вдома', 'Grab snacks and have a movie night at home')],
@@ -40,6 +40,35 @@ export const DATE_QUESTIONS: { prompt: L; options: L[]; stages?: readonly Stage[
     stages: [1, 2],
     prompt: t('О чём интереснее поговорить сегодня?', 'Про що цікавіше поговорити сьогодні?', 'What’s more fun to talk about tonight?'),
     options: [t('Путешествия', 'Подорожі', 'Travel'), t('Смешные истории из детства', 'Смішні історії з дитинства', 'Funny childhood stories'), t('Мечты и планы', 'Мрії та плани', 'Dreams and plans')],
+  },
+  {
+    spice: 2,
+    prompt: t('Что сделать, чтобы этот вечер запомнился?', 'Що зробити, щоб цей вечір запам’ятався?', 'What would make tonight unforgettable?'),
+    options: [t('Долгая прогулка за руку', 'Довга прогулянка за руку', 'A long walk hand in hand'), t('Танец прямо здесь', 'Танець просто тут', 'A dance right here'), t('Поцелуй под фонарём', 'Поцілунок під ліхтарем', 'A kiss under a streetlight')],
+  },
+  {
+    spice: 2,
+    stages: [1, 2],
+    prompt: t('Как закончим вечер?', 'Як завершимо вечір?', 'How do we end the night?'),
+    options: [t('Провожу до дома', 'Проведу додому', 'I walk you home'), t('Ещё по бокалу', 'Ще по келиху', 'One more drink'), t('Долгий поцелуй на прощание', 'Довгий поцілунок на прощання', 'A long goodbye kiss')],
+  },
+  {
+    spice: 3,
+    stages: [2, 3],
+    prompt: t('Чего хочется после свидания?', 'Чого хочеться після побачення?', 'What do you want after this date?'),
+    options: [t('Продолжить у меня', 'Продовжити в мене', 'Continue at mine'), t('Продолжить у тебя', 'Продовжити в тебе', 'Continue at yours'), t('Сбежать в отель', 'Втекти в готель', 'Escape to a hotel')],
+  },
+  {
+    spice: 3,
+    stages: [2, 3],
+    prompt: t('Чего сейчас хочется больше всего?', 'Чого зараз хочеться найбільше?', 'What do you want most right now?'),
+    options: [t('Поцеловаться', 'Поцілуватися', 'A kiss'), t('Остаться наедине', 'Залишитися наодинці', 'To be alone together'), t('Чтобы вечер не кончался', 'Щоб вечір не закінчувався', 'For tonight to never end')],
+  },
+  {
+    spice: 3,
+    stages: [3],
+    prompt: t('Какой сюрприз устроим друг другу ночью?', 'Який сюрприз влаштуємо одне одному вночі?', 'What surprise should we plan for tonight?'),
+    options: [t('Массаж при свечах', 'Масаж при свічках', 'A candlelit massage'), t('Новое бельё', 'Нова білизна', 'New lingerie'), t('Ванна на двоих', 'Ванна на двох', 'A bath for two')],
   },
 ];
 

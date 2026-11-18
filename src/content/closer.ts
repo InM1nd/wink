@@ -1,0 +1,47 @@
+import type { L } from '../i18n/lang.ts';
+import { hot, only, type Staged } from './stage.ts';
+
+/** «Ближе»: open questions to talk about, no points. Light ones first, then deeper. */
+const q = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
+
+export const CLOSER: Staged<L>[] = [
+  q('Что может порадовать тебя в обычный вторник?', 'Що може порадувати тебе у звичайний вівторок?', 'What can make an ordinary Tuesday great for you?'),
+  q('Какое место из детства ты помнишь лучше всего?', 'Яке місце з дитинства ти пам’ятаєш найкраще?', 'Which place from your childhood do you remember best?'),
+  q('Чему хочется научиться в этом году?', 'Чого хочеться навчитися цього року?', 'What do you want to learn this year?'),
+  q('Какая песня описывает твою жизнь сейчас?', 'Яка пісня описує твоє життя зараз?', 'Which song sums up your life right now?'),
+  q('Какой лучший совет тебе давали?', 'Яку найкращу пораду тобі давали?', 'What’s the best advice you’ve ever gotten?'),
+  q('Если бы можно было жить в любом городе — где?', 'Якби можна було жити в будь-якому місті — де?', 'If you could live in any city, which one?'),
+  q('Как ты отдыхаешь, когда устаёшь от всех?', 'Як ти відпочиваєш, коли втомлюєшся від усіх?', 'How do you recharge when you’re tired of everyone?'),
+  q('Какая мелочь делает твой день лучше?', 'Яка дрібниця робить твій день кращим?', 'What small thing makes your day better?'),
+  q('Кем хотелось стать в детстве и почему?', 'Ким хотілося стати в дитинстві й чому?', 'What did you want to be as a kid, and why?'),
+  q('Какая твоя привычка нравится тебе больше всего?', 'Яка твоя звичка подобається тобі найбільше?', 'Which of your habits do you like most?'),
+  q('Какой момент этого года был самым смешным?', 'Який момент цього року був найсмішнішим?', 'What was the funniest moment of this year?'),
+  q('Как выглядит идеальный лишний выходной?', 'Який вигляд має ідеальний зайвий вихідний?', 'What does a perfect extra day off look like?'),
+  q('Какое путешествие запомнилось сильнее всего?', 'Яка подорож запам’яталася найбільше?', 'Which trip stayed with you the most?'),
+  q('Какой фильм можешь пересматривать бесконечно?', 'Який фільм можеш переглядати безкінечно?', 'Which movie can you rewatch forever?'),
+  q('Что в тебе удивляет людей, когда они узнают тебя ближе?', 'Що в тобі дивує людей, коли вони пізнають тебе ближче?', 'What surprises people once they get to know you?'),
+  hot(2, q('Что тебя по-настоящему трогает в людях?', 'Що тебе по-справжньому зворушує в людях?', 'What truly moves you about people?')),
+  hot(2, q('Что в последний раз довело тебя до слёз?', 'Що востаннє довело тебе до сліз?', 'What last brought you to tears?')),
+  hot(2, q('Чего ты боишься, но хочешь попробовать?', 'Чого ти боїшся, але хочеш спробувати?', 'What scares you but you still want to try?')),
+  hot(2, q('Какой момент жизни хочется прожить снова?', 'Який момент життя хочеться прожити знову?', 'Which moment of your life would you relive?')),
+  hot(2, q('Что для тебя значит «быть рядом»?', 'Що для тебе означає «бути поруч»?', 'What does “being there” mean to you?')),
+  hot(2, only([1, 2], q('Каким было твоё первое впечатление обо мне?', 'Яким було твоє перше враження про мене?', 'What was your first impression of me?'))),
+  hot(2, only([2, 3], q('Что тебе нравится в том, как мы общаемся?', 'Що тобі подобається в тому, як ми спілкуємося?', 'What do you like about how we talk?'))),
+  hot(2, q('Какой комплимент ты помнишь годами?', 'Який комплімент ти пам’ятаєш роками?', 'Which compliment have you remembered for years?')),
+  hot(2, q('Что хорошего принёс тебе этот год?', 'Що доброго приніс тобі цей рік?', 'What good did this year bring you?')),
+  hot(2, q('Что о тебе важно знать, но об этом редко спрашивают?', 'Що про тебе важливо знати, але про це рідко питають?', 'What’s important to know about you that people rarely ask?')),
+  hot(2, q('В какие моменты тебе по-настоящему хорошо?', 'У які моменти тобі по-справжньому добре?', 'When do you feel truly happy?')),
+  hot(2, q('Каким должно быть идеальное свидание?', 'Яким має бути ідеальне побачення?', 'What would the perfect date be like?')),
+  hot(3, only([2, 3], q('В какой момент тебя впервые потянуло ко мне?', 'У який момент тебе вперше потягнуло до мене?', 'When did you first feel drawn to me?'))),
+  hot(3, only([2, 3], q('Что тебе больше всего нравится в наших поцелуях?', 'Що тобі найбільше подобається в наших поцілунках?', 'What do you like most about our kisses?'))),
+  hot(3, only([2, 3], q('О чём ты фантазируешь, но стесняешься сказать?', 'Про що ти фантазуєш, але соромишся сказати?', 'What do you fantasize about but feel shy to say?'))),
+  hot(3, only([2, 3], q('Какое прикосновение тебе нравится больше всего?', 'Який дотик тобі подобається найбільше?', 'What kind of touch do you like most?'))),
+  hot(3, only([3], q('Чего в нашей близости тебе хочется чаще?', 'Чого в нашій близькості тобі хочеться частіше?', 'What do you want more of when we’re intimate?'))),
+  hot(3, only([3], q('Какое у тебя самое смелое желание на отпуск вдвоём?', 'Яке в тебе найсміливіше бажання на відпустку вдвох?', 'What’s your boldest wish for a trip together?'))),
+  hot(3, only([2, 3], q('Что во мне заводит тебя сильнее всего?', 'Що в мені заводить тебе найбільше?', 'What about me turns you on most?'))),
+  hot(3, only([3], q('Какой момент с нами ты вспоминаешь, когда скучаешь?', 'Який момент із нами ти згадуєш, коли сумуєш?', 'Which moment of ours do you think of when you miss me?'))),
+  hot(3, only([2, 3], q('Что хочется попробовать вместе — то, чего ещё не было ни с кем?', 'Що хочеться спробувати разом — те, чого ще не було ні з ким?', 'What do you want to try together that you’ve never tried with anyone?'))),
+  hot(3, only([2, 3], q('Какой поцелуй сводит тебя с ума?', 'Який поцілунок зводить тебе з розуму?', 'What kind of kiss drives you crazy?'))),
+  hot(3, only([2, 3], q('От чего у тебя мурашки, когда я рядом?', 'Від чого в тебе мурашки, коли я поруч?', 'What gives you goosebumps when I’m close?'))),
+  hot(3, only([3], q('Чего тебе не хватает в нас, о чём сложно сказать?', 'Чого тобі бракує в нас, про що складно сказати?', 'What do you miss in us that’s hard to say out loud?'))),
+];

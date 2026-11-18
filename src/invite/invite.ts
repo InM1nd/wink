@@ -13,13 +13,21 @@ export interface Invite {
   note: string;
   /** Short random id so the sender can match a reply to what they sent. '' in links made before replies existed. */
   id: string;
+  /** Card look: one of INVITE_THEMES; '' = classic. */
+  theme: string;
+  /** '1' = the joke runaway «No» button on the recipient's side. */
+  tease: string;
 }
 
+export const INVITE_THEMES = ['classic', 'neon', 'ticket', 'minimal'] as const;
+export type InviteTheme = (typeof INVITE_THEMES)[number];
+export const inviteTheme = (inv: Pick<Invite, 'theme'>): InviteTheme => ((INVITE_THEMES as readonly string[]).includes(inv.theme) ? (inv.theme as InviteTheme) : 'classic');
+
 // Order matters (positional link format): only ever append new keys.
-const LIMITS: Record<keyof Invite, number> = { from: 24, to: 24, plan: 60, emoji: 8, place: 80, date: 10, time: 5, dress: 40, note: 240, id: 12 };
+const LIMITS: Record<keyof Invite, number> = { from: 24, to: 24, plan: 60, emoji: 8, place: 80, date: 10, time: 5, dress: 40, note: 240, id: 12, theme: 10, tease: 1 };
 const KEYS = Object.keys(LIMITS) as (keyof Invite)[];
 
-export const emptyInvite = (from = ''): Invite => ({ from, to: '', plan: '', emoji: '💌', place: '', date: '', time: '', dress: '', note: '', id: '' });
+export const emptyInvite = (from = ''): Invite => ({ from, to: '', plan: '', emoji: '💌', place: '', date: '', time: '', dress: '', note: '', id: '', theme: '', tease: '' });
 
 export function toBase64Url(text: string): string {
   const bin = Array.from(new TextEncoder().encode(text), (b) => String.fromCharCode(b)).join('');
@@ -39,6 +47,8 @@ export function cleanInvite(raw: unknown): Invite | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(out.date)) out.date = '';
   if (!/^\d{2}:\d{2}$/.test(out.time)) out.time = '';
   if (!/^[A-Za-z0-9-]*$/.test(out.id)) out.id = '';
+  out.theme = inviteTheme(out) === 'classic' ? '' : out.theme;
+  if (out.tease !== '1') out.tease = '';
   return out.from && out.plan ? out : null;
 }
 

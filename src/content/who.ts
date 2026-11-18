@@ -1,5 +1,5 @@
 import type { L } from '../i18n/lang.ts';
-import { only, type Staged } from './stage.ts';
+import { hot, only, type Staged } from './stage.ts';
 
 /** «Кто из нас?»: statements about the couple. Safe in public. */
 const s = (ru: string, uk: string, en: string): L => ({ ru, uk, en });
@@ -35,10 +35,10 @@ export const WHO_STATEMENTS: Staged<L>[] = [
   only([2, 3], s('Кто съест всё, что лежит в холодильнике ночью?', 'Хто вночі спустошить холодильник?', 'Who raids the fridge at night?')),
   s('Кто чаще шутит невпопад?', 'Хто частіше жартує невлад?', 'Who cracks jokes at the worst possible moment?'),
   s('Кто станет знаменитым?', 'Хто стане знаменитим?', 'Who will become famous?'),
-  only([3], s('Кто сильнее ревнует?', 'Хто сильніше ревнує?', 'Who gets more jealous?')),
+  hot(2, only([3], s('Кто сильнее ревнует?', 'Хто сильніше ревнує?', 'Who gets more jealous?'))),
   s('Кто первым предложит пойти домой с вечеринки?', 'Хто першим запропонує піти додому з вечірки?', 'Who’s first to suggest leaving a party?'),
   s('Кто громче смеётся над своими шутками?', 'Хто найгучніше сміється з власних жартів?', 'Who laughs loudest at their own jokes?'),
-  only([3], s('Кто чаще первым тянется за поцелуем?', 'Хто частіше першим тягнеться поцілувати?', 'Who usually goes in for the kiss first?')),
+  hot(2, only([3], s('Кто чаще первым тянется за поцелуем?', 'Хто частіше першим тягнеться поцілувати?', 'Who usually goes in for the kiss first?'))),
   only([2, 3], s('Кто дольше обижается?', 'Хто довше ображається?', 'Who stays upset longer?')),
   s('Кто спланирует наше следующее свидание?', 'Хто спланує наше наступне побачення?', 'Who will plan our next date?'),
   only([1], s('Кто больше нервничал перед этим свиданием?', 'Хто більше хвилювався перед цим побаченням?', 'Who was more nervous before tonight?')),
@@ -49,4 +49,22 @@ export const WHO_STATEMENTS: Staged<L>[] = [
   only([1, 2], s('Кто лучше знает этот район?', 'Хто краще знає цей район?', 'Who knows this neighborhood better?')),
   only([1, 2], s('Кто чаще бывает душой компании?', 'Хто частіше буває душею компанії?', 'Who’s more often the life of the party?')),
   only([1, 2], s('Кто дольше выбирал, что надеть сегодня?', 'Хто довше обирав, що вдягнути сьогодні?', 'Who took longer picking an outfit tonight?')),
+  hot(2, only([2, 3], s('Кто из нас лучше целуется?', 'Хто з нас краще цілується?', 'Who’s the better kisser?'))),
+  hot(2, s('Кто первым начал флиртовать?', 'Хто першим почав фліртувати?', 'Who started flirting first?')),
+  hot(2, s('Кто сегодня выглядит эффектнее?', 'Хто сьогодні виглядає ефектніше?', 'Who looks hotter tonight?')),
+  hot(2, s('Кто дольше будет вспоминать этот вечер?', 'Хто довше згадуватиме цей вечір?', 'Who will replay tonight longer?')),
+  hot(2, only([1, 2], s('Кто первым возьмёт другого за руку?', 'Хто першим візьме іншого за руку?', 'Who takes the other’s hand first?'))),
+  hot(2, only([2, 3], s('Кто чаще думает о другом посреди дня?', 'Хто частіше думає про іншого посеред дня?', 'Who thinks about the other more during the day?'))),
+  hot(2, s('Кто из нас романтичнее?', 'Хто з нас романтичніший?', 'Who’s the bigger romantic?')),
+  hot(2, only([1, 2], s('Кто первым предложит поцеловаться?', 'Хто першим запропонує поцілуватися?', 'Who suggests a kiss first?'))),
+  hot(3, only([3], s('Кто из нас смелее в постели?', 'Хто з нас сміливіший у ліжку?', 'Who’s bolder in bed?'))),
+  hot(3, only([3], s('Кто чаще первым тянется к близости?', 'Хто частіше першим тягнеться до близькості?', 'Who initiates intimacy more often?'))),
+  hot(3, only([2, 3], s('Кто первым не выдержит и поцелует?', 'Хто перший не витримає й поцілує?', 'Who caves and kisses first?'))),
+  hot(3, only([3], s('Кто больше любит долгие прелюдии?', 'Хто більше любить довгі прелюдії?', 'Who’s more into long foreplay?'))),
+  hot(3, only([2, 3], s('Кто чаще шлёт откровенные сообщения?', 'Хто частіше надсилає відверті повідомлення?', 'Who sends spicier texts?'))),
+  hot(3, only([2], s('Кто первым предложит остаться на ночь?', 'Хто першим запропонує залишитися на ніч?', 'Who suggests staying the night first?'))),
+  hot(3, only([2, 3], s('Кто сильнее заводится от комплиментов?', 'Хто сильніше заводиться від компліментів?', 'Who gets more turned on by compliments?'))),
+  hot(3, only([3], s('Кто чаще вспоминает самые жаркие моменты?', 'Хто частіше згадує найгарячіші моменти?', 'Who replays the hottest moments more often?'))),
+  hot(3, only([2, 3], s('Кто сильнее ревнует к бывшим?', 'Хто сильніше ревнує до колишніх?', 'Who’s more jealous of exes?'))),
+  hot(3, only([2, 3], s('Кто первым скажет, чего хочет на самом деле?', 'Хто першим скаже, чого насправді хоче?', 'Who says what they really want first?'))),
 ];

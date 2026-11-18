@@ -10,6 +10,8 @@ import { AuctionGame, budgetKey, START_BUDGET } from './auction/AuctionGame.tsx'
 import { DateGame } from './date/DateGame.tsx';
 import { WhoGame } from './who/WhoGame.tsx';
 import { startDate } from './date/logic.ts';
+import { TotGame } from './tot/TotGame.tsx';
+import { CloserGame } from './closer/CloserGame.tsx';
 
 export const GAMES: GameDef[] = [
   {
@@ -55,6 +57,20 @@ export const GAMES: GameDef[] = [
     adult: false,
     start: () => ({ type: 'selectGame', gameId: 'who', phase: 'play', seed: randomSeed(), scores: { team: 0 } }),
     Component: WhoGame,
+  },
+  {
+    id: 'tot',
+    emoji: '⚖️',
+    adult: false,
+    start: () => ({ type: 'selectGame', gameId: 'tot', phase: 'play', seed: randomSeed(), scores: { team: 0 } }),
+    Component: TotGame,
+  },
+  {
+    id: 'closer',
+    emoji: '🕯️',
+    adult: false,
+    start: () => ({ type: 'selectGame', gameId: 'closer', phase: 'play', seed: randomSeed() }),
+    Component: CloserGame,
   },
   {
     id: 'wishes',

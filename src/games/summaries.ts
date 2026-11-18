@@ -38,6 +38,12 @@ export function summarize(room: RoomView): SummaryPart[] | null {
       if (t[a.id] === t[b.id]) return [['sum.whoEven', { n: team, total: played }]];
       return [['sum.who', { n: team, total: played, name: name(t[a.id] > t[b.id] ? a.id : b.id) }]];
     }
+    case 'tot': {
+      const { played } = playedRounds(room);
+      return played ? [['sum.tot', { n: team, total: played }]] : null;
+    }
+    case 'closer':
+      return room.game.round ? [['sum.closer', { n: room.game.round }]] : null;
     case 'bets': {
       if (room.game.round === 0 && room.game.phase !== 'results') return null;
       const ca = room.scores[chipsKey(a.id)] ?? 0;

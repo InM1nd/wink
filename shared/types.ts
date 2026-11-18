@@ -1,6 +1,6 @@
 export type PlayerId = string;
 
-export type GameId = 'spy' | 'sync' | 'bets' | 'who' | 'wishes' | 'auction' | 'date';
+export type GameId = 'spy' | 'sync' | 'bets' | 'who' | 'wishes' | 'auction' | 'date' | 'tot' | 'closer';
 
 export interface Player {
   id: PlayerId;
@@ -51,10 +51,13 @@ export type RevealResult =
 
 /** How well the two already know each other: 1 just met (1–2 dates), 2 getting to know (3–10), 3 a couple. Picks the content. */
 export type Stage = 1 | 2 | 3;
+/** How bold the cards are: 1 light, 2 flirty, 3 spicy (spicy needs stage 2+). Not the 18+ games — those have their own setup. */
+export type Spice = 1 | 2 | 3;
 /** `stage` is optional: rooms saved before it existed lack it, and the menu asks for it first. */
 export interface Settings {
   publicMode: boolean;
   stage?: Stage;
+  spice?: Spice;
 }
 
 export interface RoomState {
@@ -110,7 +113,7 @@ export interface Guard {
 
 export type Action =
   | { type: 'setProfile'; name?: string; ageOk?: boolean; blocked?: string[] }
-  | { type: 'setSettings'; publicMode?: boolean; stage?: Stage }
+  | { type: 'setSettings'; publicMode?: boolean; stage?: Stage; spice?: Spice }
   | {
       type: 'selectGame';
       gameId: GameId | null;

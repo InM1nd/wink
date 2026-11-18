@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { inviteIcs, inviteWhen, makeReply, replyLink, type Invite, type InviteReply, type ReplyAnswer } from '../invite/invite.ts';
+import { inviteIcs, inviteTheme, inviteWhen, makeReply, replyLink, type Invite, type InviteReply, type ReplyAnswer } from '../invite/invite.ts';
 import { fetchInvite, saveReply } from '../invite/store.ts';
 import { getInviteStore } from '../net/config.ts';
 import { getName } from '../lib/storage.ts';
@@ -26,7 +26,7 @@ export function InviteCard({ inv }: { inv: Invite }) {
   if (inv.dress) rows.push({ icon: '👗', label: t('card.dress'), value: inv.dress });
 
   return (
-    <article className="invite-card">
+    <article className={`invite-card theme-${inviteTheme(inv)}`}>
       <div className="invite-stamp" aria-hidden="true">
         {inv.emoji || '💌'}
       </div>
@@ -198,12 +198,18 @@ export function InviteView({ inv, code, previous, onHome }: { inv: Invite; code?
           {answer === 'yes' && <Burst />}
           {answer === null ? (
             <>
-              <button className="btn" onClick={() => choose('yes')}>
-                {t('rsvp.yes')}
-              </button>
-              <button className="btn ghost" onClick={() => choose('later')}>
-                {t('rsvp.later')}
-              </button>
+              {inv.tease === '1' ? (
+                <TeaseButtons onYes={() => choose('yes')} onLater={() => choose('later')} />
+              ) : (
+                <>
+                  <button className="btn" onClick={() => choose('yes')}>
+                    {t('rsvp.yes')}
+                  </button>
+                  <button className="btn ghost" onClick={() => choose('later')}>
+                    {t('rsvp.later')}
+                  </button>
+                </>
+              )}
               {previous && <p className="muted center small-text">{t(previous.answer === 'yes' ? 'inv.yes' : 'inv.later')}</p>}
             </>
           ) : (
@@ -260,6 +266,47 @@ export function InviteView({ inv, code, previous, onHome }: { inv: Invite; code?
         {t('c.openWink')}
       </button>
     </div>
+  );
+}
+
+/** The sender's joke: «No» jumps away from the finger and «Yes» grows. A real way out stays: another day. */
+function TeaseButtons({ onYes, onLater }: { onYes: () => void; onLater: () => void }) {
+  const { t, tl } = useT();
+  const [tries, setTries] = useState(0);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const zone = useRef<HTMLDivElement>(null);
+  const last = useRef(0);
+  const flee = (e: { preventDefault: () => void }) => {
+    e.preventDefault();
+    const box = zone.current?.getBoundingClientRect();
+    // One tap fires pointerdown + mouseenter + click: count it once.
+    if (!box || Date.now() - last.current < 300) return;
+    last.current = Date.now();
+    buzz(10);
+    setTries((n) => n + 1);
+    setPos({ left: Math.random() * Math.max(0, box.width - 130), top: Math.random() * Math.max(0, box.height - 52) });
+  };
+  const noLabels = tl('rsvp.no');
+  return (
+    <>
+      <div className="tease-zone" ref={zone}>
+        <button className="btn tease-yes" style={{ transform: `scale(${Math.min(1 + tries * 0.08, 1.45)})` }} onClick={onYes}>
+          {t('rsvp.yes')}
+        </button>
+        <button
+          className="btn ghost small tease-no"
+          style={pos ? { left: pos.left, top: pos.top } : undefined}
+          onPointerDown={flee}
+          onMouseEnter={flee}
+          onClick={flee}
+        >
+          {noLabels[Math.min(tries, noLabels.length - 1)]}
+        </button>
+      </div>
+      <button className="link center" onClick={onLater}>
+        {t('rsvp.otherDay')}
+      </button>
+    </>
   );
 }
 

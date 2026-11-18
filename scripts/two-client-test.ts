@@ -24,7 +24,9 @@ import { SERVICES } from '../src/content/auction.ts';
 import { ADULT_TAGS } from '../src/content/types.ts';
 import { INVITE_DRESS, INVITE_NOTES, INVITE_PLANS } from '../src/content/invite.ts';
 import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, inviteIcs, makeReply, toBase64Url } from '../src/invite/invite.ts';
-import { forStage } from '../src/content/stage.ts';
+import { deckFor, effectiveSpice } from '../src/content/stage.ts';
+import { CHOICES } from '../src/content/thisorthat.ts';
+import { CLOSER } from '../src/content/closer.ts';
 import { applyAction, createRoom } from '../shared/room.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
@@ -306,7 +308,7 @@ async function main() {
   const texts: L[] = [
     ...SYNC_WORDS, ...SYNC_PENALTIES, ...WHO_STATEMENTS, ...FORFEITS, ...DATE_MISSIONS,
     ...MISSIONS.map((m) => m.text), ...WISHES.map((w) => w.text), ...SERVICES.map((s) => s.text),
-    ...BET_QUESTIONS.flatMap((q) => [q.q, ...q.options]), ...DATE_QUESTIONS.flatMap((q) => [q.prompt, ...q.options]),
+    ...BET_QUESTIONS.flatMap((q) => [q.q, ...q.options]), ...CHOICES.flatMap((c) => [c.a, c.b]), ...CLOSER, ...DATE_QUESTIONS.flatMap((q) => [q.prompt, ...q.options]),
     ...ADULT_TAGS.flatMap((t) => [t.label, t.hint]), ...INVITE_PLANS.map((p) => p.label), ...INVITE_DRESS, ...INVITE_NOTES,
   ];
   const missing = texts.filter((t) => !t.ru.trim() || !t.uk.trim() || !t.en.trim());
@@ -333,23 +335,36 @@ async function main() {
   check(!/Согласны|Agreed|Згодні|Победа|Winner/.test(wire), 'no translated UI text in shared room state');
 
 
-  console.log('Ступень знакомства');
+  console.log('Ступень знакомства и острота');
   {
-    const enough = ([1, 2, 3] as const).flatMap((st) => [
-      [`who ${st}`, forStage(WHO_STATEMENTS, st).length, 10],
-      [`bets ${st}`, forStage(BET_QUESTIONS, st).length, 10],
-      [`forfeits ${st}`, forStage(FORFEITS, st).length, 10],
-      [`sync penalties ${st}`, forStage(SYNC_PENALTIES, st).length, 8],
-      [`spy ${st}`, forStage(MISSIONS, st).length, 12],
-      [`date questions ${st}`, forStage(DATE_QUESTIONS, st).length, 3],
-    ] as [string, number, number][]).filter(([, n, min]) => n < min);
-    check(enough.length === 0, `every stage has enough cards${enough.length ? ': ' + enough.map(([k, n]) => `${k}=${n}`).join(', ') : ''}`);
-    const firstDate = JSON.stringify([...forStage(WHO_STATEMENTS, 1), ...forStage(BET_QUESTIONS, 1)]);
-    check(!/люблю|любви|годовщин|ссор/i.test(firstDate), 'first-date decks skip "I love you", anniversaries and fights');
-    check(forStage(WHO_STATEMENTS, undefined).length === forStage(WHO_STATEMENTS, 2).length, 'old rooms without a stage get the middle one');
+    const combos = [[1, 1], [1, 2], [2, 1], [2, 2], [2, 3], [3, 1], [3, 2], [3, 3]] as const;
+    const short = combos.flatMap(([stage, spice]) => {
+      const st = { stage, spice } as const;
+      return ([
+        ['who', deckFor(WHO_STATEMENTS, st).length, 10],
+        ['bets', deckFor(BET_QUESTIONS, st).length, 10],
+        ['forfeits', deckFor(FORFEITS, st).length, 8],
+        ['sync penalties', deckFor(SYNC_PENALTIES, st).length, 8],
+        ['spy', deckFor(MISSIONS, st).length, 10],
+        ['date questions', deckFor(DATE_QUESTIONS, st).length, 3],
+        ['this or that', deckFor(CHOICES, st).length, 10],
+        ['closer', deckFor(CLOSER, st).length, 12],
+      ] as [string, number, number][]).filter(([, n, min]) => n < min).map(([k, n]) => `${k} s${stage}/sp${spice}=${n}`);
+    });
+    check(short.length === 0, `every stage × spice has enough cards${short.length ? ': ' + short.join(', ') : ''}`);
+    const firstDate = JSON.stringify([...deckFor(WHO_STATEMENTS, { stage: 1, spice: 2 }), ...deckFor(BET_QUESTIONS, { stage: 1, spice: 2 })]);
+    check(!/люблю|любви|годовщин|ссор|постел/i.test(firstDate), 'first-date decks skip "I love you", anniversaries, fights and bed talk');
+    check(effectiveSpice({ stage: 1, spice: 3 }) === 2 && effectiveSpice({ stage: 2, spice: 3 }) === 3 && effectiveSpice({}) === 1, 'spicy tops out at flirty on a first date; default is light');
+    check(deckFor(WHO_STATEMENTS, { stage: 2, spice: 1 }).every((i) => (i.spice ?? 1) === 1), 'light = only light cards');
+    check(deckFor(WHO_STATEMENTS, { stage: 3, spice: 3 }).every((i) => (i.spice ?? 1) >= 2), 'spicy = flirty and spicy cards only');
+    check(deckFor(WHO_STATEMENTS, {}).length === deckFor(WHO_STATEMENTS, { stage: 2 }).length, 'old rooms without a stage get the middle one');
     const room = createRoom('STGE', 'p1', 'Аня', 0);
-    check(applyAction(room, 'p1', { type: 'setSettings', stage: 3 }, 1).ok && room.settings.stage === 3, 'stage is stored in room settings');
-    check(!applyAction(room, 'p1', { type: 'setSettings', stage: 7 as never }, 2).ok && room.settings.stage === 3, 'unknown stage rejected');
+    check(applyAction(room, 'p1', { type: 'setSettings', stage: 3, spice: 2 }, 1).ok && room.settings.stage === 3 && room.settings.spice === 2, 'stage and spice stored in room settings');
+    check(!applyAction(room, 'p1', { type: 'setSettings', stage: 7 as never }, 2).ok && !applyAction(room, 'p1', { type: 'setSettings', spice: 0 as never }, 3).ok, 'unknown stage / spice rejected');
+    const themed = decodeInvite(encodeInvite({ ...emptyInvite('Аня'), plan: 'Каток', theme: 'neon', tease: '1' }));
+    check(themed?.theme === 'neon' && themed?.tease === '1', 'invite keeps its card style and the runaway-No flag');
+    const odd = decodeInvite(encodeInvite({ ...emptyInvite('Аня'), plan: 'Каток', theme: '<script>', tease: 'yes' }));
+    check(odd?.theme === '' && odd?.tease === '', 'unknown style / flag values are dropped');
   }
 
   a.t.close();

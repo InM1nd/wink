@@ -138,6 +138,10 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
         if (a.stage !== 1 && a.stage !== 2 && a.stage !== 3) return { ok: false, code: 'bad_stage', message: 'Неизвестная ступень' };
         room.settings.stage = a.stage;
       }
+      if (a.spice !== undefined) {
+        if (a.spice !== 1 && a.spice !== 2 && a.spice !== 3) return { ok: false, code: 'bad_spice', message: 'Неизвестная острота' };
+        room.settings.spice = a.spice;
+      }
       return { ok: true };
     }
     case 'selectGame': {

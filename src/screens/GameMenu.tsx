@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
-import type { GameId, Stage } from '../../shared/types.ts';
+import type { GameId, Spice, Stage } from '../../shared/types.ts';
+import { effectiveSpice } from '../content/stage.ts';
 import { Sheet } from '../components/ui.tsx';
 import { GAMES, gameKeys } from '../games/registry.ts';
 import { LangSwitch, useT } from '../i18n/I18n.tsx';
@@ -14,8 +15,10 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
   const { t } = useT();
   const publicMode = room.settings.publicMode;
   const stage = room.settings.stage;
-  const [changing, setChanging] = useState(false);
-  const pick = (s: Stage) => (send({ type: 'setSettings', stage: s }), setChanging(false));
+  const [changing, setChanging] = useState<'stage' | 'spice' | null>(null);
+  const pick = (s: Stage) => (send({ type: 'setSettings', stage: s }), setChanging(null));
+  const pickSpice = (s: Spice) => (send({ type: 'setSettings', spice: s }), setChanging(null));
+  const spice = effectiveSpice(room.settings);
 
   // First visit: ask how well they know each other before showing games, so every deck fits.
   if (!stage)
@@ -23,21 +26,33 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
       <div className="stack">
         <h2 className="menu-title">{t('stage.title')}</h2>
         <p className="muted">{t('stage.hint')}</p>
-        <StagePicker onPick={pick} />
+        <Picker kind="stage" onPick={pick} />
       </div>
     );
 
   return (
     <div className="stack">
       <h2 className="menu-title">{t('menu.title')}</h2>
-      <button className="stage-chip" onClick={() => setChanging(true)}>
-        <span aria-hidden="true">{STAGE_EMOJI[stage]}</span>
-        <b>{t(`stage.${stage}`)}</b>
-        <span className="muted">{t('stage.change')}</span>
-      </button>
-      {changing && (
-        <Sheet title={t('stage.title')} onClose={() => setChanging(false)}>
-          <StagePicker value={stage} onPick={pick} />
+      <div className="chip-row">
+        <button className="stage-chip" onClick={() => setChanging('stage')} aria-label={`${t('stage.title')}: ${t(`stage.${stage}`)}`}>
+          <span aria-hidden="true">{EMOJI.stage[stage]}</span>
+          <b>{t(`stage.${stage}`)}</b>
+        </button>
+        <button className="stage-chip" onClick={() => setChanging('spice')} aria-label={`${t('spice.title')}: ${t(`spice.${spice}`)}`}>
+          <span aria-hidden="true">{EMOJI.spice[spice]}</span>
+          <b>{t(`spice.${spice}`)}</b>
+        </button>
+      </div>
+      {changing === 'stage' && (
+        <Sheet title={t('stage.title')} onClose={() => setChanging(null)}>
+          <Picker kind="stage" value={stage} onPick={pick} />
+        </Sheet>
+      )}
+      {changing === 'spice' && (
+        <Sheet title={t('spice.title')} onClose={() => setChanging(null)}>
+          <p className="muted">{t('spice.hint')}</p>
+          <Picker kind="spice" value={spice} locked={stage === 1 ? 3 : undefined} onPick={pickSpice} />
+          {stage === 1 && <p className="muted small-text">{t('spice.locked')}</p>}
         </Sheet>
       )}
       {room.log.length > 0 && (
@@ -86,18 +101,19 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
   );
 }
 
-const STAGE_EMOJI: Record<Stage, string> = { 1: '🌱', 2: '🌷', 3: '💞' };
+const EMOJI = { stage: { 1: '🌱', 2: '🌷', 3: '💞' }, spice: { 1: '🍃', 2: '🌶️', 3: '🔥' } } as const;
 
-function StagePicker({ value, onPick }: { value?: Stage; onPick: (s: Stage) => void }) {
+/** Three big options for the stage or the spice level; `locked` greys one out. */
+function Picker<K extends 'stage' | 'spice'>({ kind, value, locked, onPick }: { kind: K; value?: 1 | 2 | 3; locked?: 1 | 2 | 3; onPick: (v: 1 | 2 | 3) => void }) {
   const { t } = useT();
   return (
-    <div className="stack" role="radiogroup" aria-label={t('stage.title')}>
-      {([1, 2, 3] as const).map((s) => (
-        <button key={s} role="radio" aria-checked={value === s} className={`game-tile${value === s ? ' on' : ''}`} onClick={() => onPick(s)}>
-          <span className="emoji">{STAGE_EMOJI[s]}</span>
+    <div className="stack" role="radiogroup" aria-label={t(`${kind}.title`)}>
+      {([1, 2, 3] as const).map((v) => (
+        <button key={v} role="radio" aria-checked={value === v} disabled={locked === v} className={`game-tile${value === v ? ' on' : ''}`} onClick={() => onPick(v)}>
+          <span className="emoji">{EMOJI[kind][v]}</span>
           <span>
-            <b>{t(`stage.${s}`)}</b>
-            <span className="muted">{t(`stage.${s}sub`)}</span>
+            <b>{t(`${kind}.${v}`)}</b>
+            <span className="muted">{t(`${kind}.${v}sub`)}</span>
           </span>
         </button>
       ))}

@@ -1,6 +1,6 @@
 import type { Action, PlayerId } from '../../../shared/types.ts';
 import { WHO_STATEMENTS } from '../../content/who.ts';
-import { forStage } from '../../content/stage.ts';
+import { deckFor } from '../../content/stage.ts';
 import { shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
 import { WHO_ROUNDS, whoKey, whoTally } from './logic.ts';
@@ -29,7 +29,7 @@ export function WhoGame() {
     );
   }
 
-  const deck = forStage(WHO_STATEMENTS, room.settings.stage);
+  const deck = deckFor(WHO_STATEMENTS, room.settings);
   const statement = tr(shuffled(deck, room.game.seed)[r % deck.length]);
   const values = revealedValues<PlayerId>(room, key);
   const submitted = hasSubmitted(room, key, me.id);
