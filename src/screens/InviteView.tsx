@@ -6,6 +6,7 @@ import { getName } from '../lib/storage.ts';
 import { useT } from '../i18n/I18n.tsx';
 import { shareOrCopy } from '../lib/share.ts';
 import { Burst, buzz } from '../components/ui.tsx';
+import { InviteArt, PostStamp, WaxSeal, sceneFor } from '../art/InviteArt.tsx';
 
 /** The invitation itself (empty fields show placeholders, for the builder preview). */
 export function InviteCard({ inv }: { inv: Invite }) {
@@ -33,11 +34,7 @@ export function InviteCard({ inv }: { inv: Invite }) {
       <p className="invite-kicker">{t('card.kicker')}</p>
       <p className="invite-to">{inv.to ? t('card.inviteYouTo', { name: inv.to }) : t('card.inviteYou')}</p>
       <h1 className={inv.plan ? '' : 'placeholder'}>{inv.plan || '…'}</h1>
-      {(rows.length > 0 || inv.note) && (
-        <div className="invite-divider" aria-hidden="true">
-          ✦
-        </div>
-      )}
+      <InviteArt scene={sceneFor(inv.emoji)} />
       {rows.length > 0 && (
         <ul className="invite-rows">
           {rows.map((r) => (
@@ -91,8 +88,9 @@ export function InviteByCode({ code, onHome }: { code: string; onHome: () => voi
       {state === 'loading' ? (
         <div className="envelope loading" aria-busy="true">
           <span className="envelope-flap" aria-hidden="true" />
+          <PostStamp />
           <span className="envelope-seal" aria-hidden="true">
-            W
+            <WaxSeal />
           </span>
           <span className="envelope-text">
             <span className="muted">{t('env.loading')}</span>
@@ -183,8 +181,9 @@ export function InviteView({ inv, code, previous, onHome }: { inv: Invite; code?
         <button className={`envelope${phase === 'opening' ? ' opening' : ''}`} onClick={open} aria-label={t('env.open')}>
           <span className="envelope-letter" aria-hidden="true" />
           <span className="envelope-flap" aria-hidden="true" />
+          <PostStamp />
           <span className="envelope-seal" aria-hidden="true">
-            W
+            <WaxSeal />
           </span>
           <span className="envelope-text">
             <span className="date-kicker">{t('env.kicker')}</span>

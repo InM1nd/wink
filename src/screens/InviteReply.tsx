@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { emptyInvite, inviteIcs, whenText, type Invite, type InviteReply } from '../invite/invite.ts';
 import { rememberReply } from '../invite/sent.ts';
 import { Burst } from '../components/ui.tsx';
+import { InviteArt } from '../art/InviteArt.tsx';
 import { downloadIcs } from './InviteView.tsx';
 import { useT } from '../i18n/I18n.tsx';
 
@@ -24,9 +25,7 @@ export function ReplyView({ reply, onHome, onReinvite }: { reply: InviteReply; o
         </div>
         <p className="invite-kicker">{t('reply.kicker')}</p>
         <h1>{t(yes ? 'reply.yes' : 'reply.later', { name: reply.by })}</h1>
-        <div className="invite-divider" aria-hidden="true">
-          ✦
-        </div>
+        <InviteArt scene={yes ? 'cheers' : 'letter'} />
         <ul className="invite-rows">
           <li>
             <span className="invite-icon" aria-hidden="true">

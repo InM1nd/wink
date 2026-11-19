@@ -14,5 +14,7 @@ export function withViewTransition(update: () => void) {
     update();
     return;
   }
-  document.startViewTransition(() => flushSync(update));
+  const transition = document.startViewTransition(() => flushSync(update));
+  // A transition skipped by the next one (fast taps) or timed out rejects `ready`: expected, not an error.
+  transition.ready.catch(() => {});
 }

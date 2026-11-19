@@ -22,6 +22,7 @@ import { useBackLayer, useScrollTop } from './lib/back.ts';
 import { useWakeLock } from './lib/wakeLock.ts';
 import { withViewTransition } from './lib/viewTransition.ts';
 import { ShareResult } from './components/ShareResult.tsx';
+import { GameArt, hasGameArt } from './art/GameArt.tsx';
 import type { RoomState, RoomView } from '../shared/types.ts';
 
 /** Game, phase and round: when this changes the screen is a new "scene" and cross-fades in. */
@@ -320,8 +321,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
     content = (
       <>
         <div className="game-head">
-          <h2>
-            {game.emoji} {t(gameKeys(game.id).title)}
+          <h2 className="game-title">
+            {hasGameArt(game.id) ? <GameArt id={game.id} className="head-art" /> : game.emoji} {t(gameKeys(game.id).title)}
           </h2>
           <button className="icon-btn" onClick={() => setShowRules(true)} aria-label={t('c.rules')}>
             ?
@@ -329,6 +330,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         </div>
         {showRules && (
           <Sheet title={t('c.rules')} onClose={() => setShowRules(false)}>
+            <GameArt id={game.id} className="sheet-art" />
             <ul className="rules">{tl(gameKeys(game.id).rules).map((r) => <li key={r}>{r}</li>)}</ul>
             <button className="btn" onClick={() => setShowRules(false)}>
               {t('c.gotIt')}

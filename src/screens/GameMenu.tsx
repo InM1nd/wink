@@ -6,6 +6,7 @@ import { GAMES, gameKeys } from '../games/registry.ts';
 import { LangSwitch, useT } from '../i18n/I18n.tsx';
 import { useGame } from '../games/engine.tsx';
 import { EveningBoard } from './EveningBoard.tsx';
+import { GameArt, hasGameArt } from '../art/GameArt.tsx';
 
 export function adultReady(players: { ageOk: boolean; boundariesSet: boolean }[]) {
   return players.every((p) => p.ageOk && p.boundariesSet);
@@ -73,7 +74,7 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
               className="game-tile"
               onClick={() => (g.adult && !adultReady(room.players) ? onAdult(g.id) : send(g.start(room)))}
             >
-              <span className="emoji">{g.emoji}</span>
+              {hasGameArt(g.id) ? <GameArt id={g.id} className="tile-art" /> : <span className="emoji">{g.emoji}</span>}
               <span>
                 <b>
                   {t(gameKeys(g.id).title)} {g.adult && <span className="badge">18+</span>}

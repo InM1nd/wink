@@ -33,6 +33,7 @@ src/i18n/lang.ts       Lang type, DEFAULT_LANG, plurals, fmt (pure)
 src/i18n/ui.ts         UI dictionary: `ru` is the source, `uk`/`en` typed against it
 src/i18n/I18n.tsx      I18nProvider, useT() (t, tl, tn, tr, terr, when), LangSwitch
 src/screens/           Home, Lobby, GameMenu (+ EveningBoard: stake, points, chemistry), EveningCard, AdultSetup
+src/art/               hand-drawn inline SVG art, no image files: GameArt (one cover per game), InviteArt (card vignettes by plan emoji, WaxSeal, PostStamp), shapes.ts (pure path helpers)
 src/components/ui.tsx  small shared UI pieces (Card, Scores, Countdown, QrCode, WaitingForPartner, HandoffHint, SkipButton)
 scripts/two-client-test.ts  offline protocol test: host + guest RealtimeTransport over MemoryHub
 scripts/ui-smoke.py    optional browser smoke test (Python Playwright + Chrome, channel relayed by the script)
@@ -79,6 +80,7 @@ npm run check        # typecheck + build + test:e2e
 3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting). Give the card the round is about `className="stage"` (it fills the spare height, so buttons sit under the thumb), the results card `final`, and a matching reveal card `match`.
 4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `scoring` (`'crown'` if it has a winner, `'chem'` if it counts matches; never for 18+), `start(room)` and a lazy `Component` (`lazyGame(() => import(...))`); add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`. Each game is its own chunk: anything the registry or `summaries.ts` needs (keys, start constants, scoring) goes in `src/games/<id>/logic.ts` — never import a `*Game.tsx` statically.
 5. Add the game to `summarize` and, if it has a winner or matching rounds, to `gameStats` in `src/games/summaries.ts`. Document rules/phases/data keys in `design/SPEC.md`.
+6. Draw its cover in `SCENES` in `src/art/GameArt.tsx` (120×120, use the shared gradients through `u('gold')` etc.; without a cover the tile falls back to the emoji). A new invite plan emoji goes into `BY_EMOJI` in `src/art/InviteArt.tsx`, or it gets the love-letter vignette. Invite art is coloured only through the `ia-*` classes, so card themes recolour it.
 6. Extend `scripts/two-client-test.ts` with at least one full round of the new game.
 
 ## Language & content
