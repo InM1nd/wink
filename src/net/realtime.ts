@@ -22,6 +22,48 @@ export function loadHostedRoom(kv: KV, code: string, playerId: PlayerId): RoomSt
   }
 }
 
+/** The slice of `Storage` (localStorage) that pruning needs; a fake in tests. */
+export interface KeyedStorage {
+  readonly length: number;
+  key(index: number): string | null;
+  getItem(key: string): string | null;
+  removeItem(key: string): void;
+}
+
+export const HOSTED_ROOM_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const HOSTED_ROOM_MAX_COUNT = 10;
+
+/**
+ * Every room this phone hosted stays in storage under `cg:host:<CODE>`. Without cleanup they pile up
+ * until localStorage is full, and then `persist()` silently fails and a host reload loses the game.
+ * Drops rooms untouched for `maxAgeMs` (and unreadable ones), then keeps only the `maxCount` newest.
+ * `keep` (the room being saved right now) is never dropped. Returns the removed codes.
+ */
+export function pruneHostedRooms(
+  storage: KeyedStorage,
+  now: number,
+  { maxAgeMs = HOSTED_ROOM_MAX_AGE_MS, maxCount = HOSTED_ROOM_MAX_COUNT, keep }: { maxAgeMs?: number; maxCount?: number; keep?: string } = {},
+): string[] {
+  const prefix = hostStateKey('');
+  const rooms: { code: string; at: number }[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (!k?.startsWith(prefix)) continue;
+    let at = -Infinity;
+    try {
+      const r = JSON.parse(storage.getItem(k) ?? '') as Partial<RoomState> | null;
+      at = Number(r?.updatedAt ?? r?.createdAt) || -Infinity;
+    } catch {
+      /* unreadable → oldest */
+    }
+    rooms.push({ code: k.slice(prefix.length), at });
+  }
+  rooms.sort((a, b) => b.at - a.at);
+  const drop = rooms.filter((r, i) => r.code !== keep && (now - r.at > maxAgeMs || i >= maxCount)).map((r) => r.code);
+  for (const code of drop) storage.removeItem(hostStateKey(code));
+  return drop;
+}
+
 export interface RealtimeOptions {
   role: 'host' | 'guest';
   code: string;

@@ -74,7 +74,7 @@ npm run check        # typecheck + build + test:e2e
 1. Add the id to `GameId` in `shared/types.ts`.
 2. Put texts in `src/content/<game>.ts` (≥ 20 items, each with ru/uk/en; adult items use `AdultItem` with a tag).
 3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting).
-4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `start(room)`; add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`.
+4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `start(room)` and a lazy `Component` (`lazyGame(() => import(...))`); add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`. Each game is its own chunk: anything the registry or `summaries.ts` needs (keys, start constants, scoring) goes in `src/games/<id>/logic.ts` — never import a `*Game.tsx` statically.
 5. Document rules/phases/data keys in `design/SPEC.md`.
 6. Extend `scripts/two-client-test.ts` with at least one full round of the new game.
 

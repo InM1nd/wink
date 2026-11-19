@@ -1,8 +1,8 @@
 import type { PlayerId, RoomView } from '../../shared/types.ts';
 import type { SummaryPart } from './summaryCodec.ts';
-import { chipsKey } from './bets/BetsGame.tsx';
-import { spyScores } from './spy/SpyGame.tsx';
-import { WISHES_KEY } from './wishes/WishesGame.tsx';
+import { chipsKey } from './bets/logic.ts';
+import { spyScores } from './spy/logic.ts';
+import { WISHES_KEY } from './wishes/logic.ts';
 import { dateSecretKey } from './date/logic.ts';
 import { whoTally } from './who/logic.ts';
 

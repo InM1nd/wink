@@ -6,8 +6,7 @@ import { shuffled, randomSeed } from '../../lib/random.ts';
 import { hasSubmitted, useGame } from '../engine.tsx';
 import { useT } from '../../i18n/I18n.tsx';
 import { Card, HandoffHint, WaitingForPartner, Burst } from '../../components/ui.tsx';
-
-export const WISHES_KEY = 'wishes';
+import { WISHES_KEY } from './logic.ts';
 type Answer = 'yes' | 'maybe' | 'no' | 'skip';
 
 export function WishesGame() {

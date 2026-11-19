@@ -5,7 +5,7 @@
  * Run: npm run test:e2e
  */
 import { MemoryHub } from '../src/net/bus.ts';
-import { RealtimeTransport, type KV } from '../src/net/realtime.ts';
+import { RealtimeTransport, hostStateKey, pruneHostedRooms, type KV } from '../src/net/realtime.ts';
 import type { TransportState } from '../src/net/transport.ts';
 import type { Action, RoomView } from '../shared/types.ts';
 import { LocalTransport } from '../src/net/transport.ts';
@@ -334,6 +334,34 @@ async function main() {
   const wire = JSON.stringify({ data: a.view.game.data, log: a.view.log.map((e) => e.result).filter((r) => decodeSummary(r)) });
   check(!/Согласны|Agreed|Згодні|Победа|Winner/.test(wire), 'no translated UI text in shared room state');
 
+
+  console.log('Сохранённые комнаты хоста');
+  {
+    const DAY = 24 * 60 * 60 * 1000;
+    const NOW = 100 * DAY;
+    const fake = (rooms: Record<string, number | string>) => {
+      const m = new Map<string, string>(Object.entries(rooms).map(([code, at]) => [hostStateKey(code), typeof at === 'number' ? JSON.stringify({ code, updatedAt: at }) : at]));
+      m.set('cg:name', 'Аня');
+      return {
+        m,
+        get length() {
+          return m.size;
+        },
+        key: (i: number) => [...m.keys()][i] ?? null,
+        getItem: (k: string) => m.get(k) ?? null,
+        removeItem: (k: string) => void m.delete(k),
+      };
+    };
+    const s1 = fake({ NEW1: NOW - DAY, OLD1: NOW - 8 * DAY, BAD1: '{oops' });
+    const dropped = pruneHostedRooms(s1, NOW);
+    check(dropped.sort().join() === 'BAD1,OLD1' && s1.m.has(hostStateKey('NEW1')) && s1.m.get('cg:name') === 'Аня', 'rooms older than a week and unreadable ones are removed, other keys untouched');
+    const many = fake(Object.fromEntries(Array.from({ length: 14 }, (_, i) => [`R${i}`, NOW - i * 1000])));
+    pruneHostedRooms(many, NOW);
+    check(many.m.size === 11 && many.m.has(hostStateKey('R0')) && !many.m.has(hostStateKey('R10')), 'only the 10 newest rooms are kept');
+    const quota = fake({ CUR: NOW - 9 * DAY, A: NOW, B: NOW });
+    pruneHostedRooms(quota, NOW, { maxCount: 0, keep: 'CUR' });
+    check(quota.m.has(hostStateKey('CUR')) && quota.m.size === 2, 'on quota error every other room goes, the one being saved stays');
+  }
 
   console.log('Ступень знакомства и острота');
   {

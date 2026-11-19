@@ -1,6 +1,5 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import QRCode from 'qrcode';
 import { useGame } from '../games/engine.tsx';
 import { useT } from '../i18n/I18n.tsx';
 import { useBackLayer } from '../lib/back.ts';
@@ -61,7 +60,17 @@ export function Countdown({ ms, total }: { ms: number; total: number }) {
 export function QrCode({ text, size = 220 }: { text: string; size?: number }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
-    QRCode.toDataURL(text, { width: size * 2, margin: 1 }).then(setSrc, () => setSrc(''));
+    let live = true;
+    // Lazy: the QR encoder is only needed in the lobby, keep it out of the main bundle.
+    import('qrcode')
+      .then(({ default: QRCode }) => QRCode.toDataURL(text, { width: size * 2, margin: 1 }))
+      .then(
+        (url) => live && setSrc(url),
+        () => live && setSrc(''),
+      );
+    return () => {
+      live = false;
+    };
   }, [text, size]);
   return src ? <img className="qr" src={src} width={size} height={size} alt={`QR: ${text}`} /> : <div className="qr" style={{ width: size, height: size }} />;
 }

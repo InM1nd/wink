@@ -6,11 +6,10 @@ import { pick, shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
 import { useT } from '../../i18n/I18n.tsx';
 import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner, Burst } from '../../components/ui.tsx';
+import { chipsKey } from './logic.ts';
 
 export const BET_ROUNDS = 10;
-export const START_CHIPS = 10;
 export const MAX_BET = 3;
-export const chipsKey = (pid: PlayerId) => `chips:${pid}`;
 const betKey = (r: number) => `bets:${r}`;
 
 type SubjectAnswer = { answer: number };

@@ -6,10 +6,9 @@ import { shuffled } from '../../lib/random.ts';
 import { guarded, hasSubmitted, revealedValues, useGame } from '../engine.tsx';
 import { useT } from '../../i18n/I18n.tsx';
 import { Card, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
+import { budgetKey } from './logic.ts';
 
 export const AUCTION_LOTS = 8;
-export const START_BUDGET = 100;
-export const budgetKey = (pid: PlayerId) => `budget:${pid}`;
 const lotKey = (r: number) => `auction:${r}`;
 
 type Won = { winner: PlayerId | 'tie' | 'none' | 'skip'; price: number; lot: string };

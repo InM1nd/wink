@@ -5,19 +5,10 @@ import { deckFor } from '../../content/stage.ts';
 import { revealedValues, useGame } from '../engine.tsx';
 import { Card, HandoffHint, Scores } from '../../components/ui.tsx';
 import { useT } from '../../i18n/I18n.tsx';
+import { POINTS, secretKey, spyScores, type MissionResult } from './logic.ts';
 
-/**
- * Data keys (game.data):
- *  cur:<pid>        number — current mission number of the player
- *  opts:<pid>:<n>   string[] — 4 mission ids (true + 3 decoys) shown to the guesser
- *  res:<pid>:<n>    MissionResult — set once; mission is closed
- * Secrets: spy:<pid>:<n> = { mission: id } (manual reveal)
- */
-type MissionResult = { kind: 'done' } | { kind: 'guess'; pick: string } | { kind: 'skip' };
-
-const POINTS = { done: 2, caught: 3, survived: 1 };
+// Data keys and scoring: see ./logic.ts.
 const byId = new Map(MISSIONS.map((m) => [m.id, m]));
-const secretKey = (pid: PlayerId, n: number) => `spy:${pid}:${n}`;
 
 function missionOf(room: RoomView, pid: PlayerId, n: number, viewer: PlayerId): Mission | undefined {
   const key = secretKey(pid, n);
@@ -25,38 +16,6 @@ function missionOf(room: RoomView, pid: PlayerId, n: number, viewer: PlayerId): 
   const rev = revealedValues<{ mission: string }>(room, key)?.[pid];
   const id = own?.mission ?? rev?.mission;
   return id ? byId.get(id) : undefined;
-}
-
-interface HistoryEntry {
-  pid: PlayerId;
-  n: number;
-  res: MissionResult;
-  mission?: Mission;
-  caught: boolean;
-}
-
-export function spyScores(room: RoomView): { scores: Record<PlayerId, number>; history: HistoryEntry[] } {
-  const scores: Record<PlayerId, number> = Object.fromEntries(room.players.map((p) => [p.id, 0]));
-  const history: HistoryEntry[] = [];
-  for (const [k, v] of Object.entries(room.game.data)) {
-    if (!k.startsWith('res:')) continue;
-    const [, pid, nStr] = k.split(':');
-    const n = Number(nStr);
-    const res = v as MissionResult;
-    const rev = revealedValues<{ mission: string }>(room, secretKey(pid, n))?.[pid];
-    const mission = rev ? byId.get(rev.mission) : undefined;
-    const guesser = room.players.find((p) => p.id !== pid)?.id;
-    let caught = false;
-    if (res.kind === 'done') scores[pid] = (scores[pid] ?? 0) + POINTS.done;
-    if (res.kind === 'guess' && rev) {
-      caught = res.pick === rev.mission;
-      if (caught && guesser) scores[guesser] = (scores[guesser] ?? 0) + POINTS.caught;
-      if (!caught) scores[pid] = (scores[pid] ?? 0) + POINTS.survived;
-    }
-    history.push({ pid, n, res, mission, caught });
-  }
-  history.sort((a, b) => b.n - a.n);
-  return { scores, history };
 }
 
 function usedMissionIds(room: RoomView): Set<string> {
@@ -189,7 +148,8 @@ export function SpyGame() {
           <ul className="list">
             {history.map((h) => {
               const who = room.players.find((p) => p.id === h.pid)?.name ?? '?';
-              const m = h.mission ? tr(h.mission.text) : '…';
+              const mission = h.missionId ? byId.get(h.missionId) : undefined;
+              const m = mission ? tr(mission.text) : '…';
               let label = '';
               if (h.res.kind === 'done') label = t('spy.hDone', { name: who, m });
               if (h.res.kind === 'skip') label = t('spy.hSkip', { name: who });

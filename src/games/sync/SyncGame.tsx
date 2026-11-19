@@ -7,15 +7,7 @@ import { normalizeWord } from '../../lib/text.ts';
 import { guarded, hasSubmitted, revealedValues, useGame, useTimeLeft } from '../engine.tsx';
 import { useT } from '../../i18n/I18n.tsx';
 import { Burst, Card, Countdown, HandoffHint, Scores, SkipButton, WaitingForPartner } from '../../components/ui.tsx';
-
-export const SYNC_ROUNDS = 8;
-export const COUNTDOWN_MS = 3000;
-export const ANSWER_MS = 20000;
-export const syncKey = (round: number) => `sync:${round}`;
-
-export function syncStartTimer(round: number): Action {
-  return { type: 'startTimer', key: syncKey(round), ms: COUNTDOWN_MS + ANSWER_MS };
-}
+import { ANSWER_MS, COUNTDOWN_MS, SYNC_ROUNDS, syncKey, syncStartTimer } from './logic.ts';
 
 export function SyncGame() {
   const { room, me, partner, send, local } = useGame();

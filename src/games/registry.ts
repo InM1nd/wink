@@ -1,17 +1,18 @@
+import { lazy, type ComponentType } from 'react';
 import type { GameDef } from './types.ts';
 import type { GameId } from '../../shared/types.ts';
 import type { ListKey, TextKey } from '../i18n/ui.ts';
 import { randomSeed } from '../lib/random.ts';
-import { SpyGame } from './spy/SpyGame.tsx';
-import { SyncGame, syncStartTimer } from './sync/SyncGame.tsx';
-import { BetsGame, chipsKey, START_CHIPS } from './bets/BetsGame.tsx';
-import { WishesGame } from './wishes/WishesGame.tsx';
-import { AuctionGame, budgetKey, START_BUDGET } from './auction/AuctionGame.tsx';
-import { DateGame } from './date/DateGame.tsx';
-import { WhoGame } from './who/WhoGame.tsx';
+import { syncStartTimer } from './sync/logic.ts';
+import { chipsKey, START_CHIPS } from './bets/logic.ts';
+import { budgetKey, START_BUDGET } from './auction/logic.ts';
 import { startDate } from './date/logic.ts';
-import { TotGame } from './tot/TotGame.tsx';
-import { CloserGame } from './closer/CloserGame.tsx';
+
+/**
+ * Each game's component (with its content deck) is a separate chunk, loaded when the game starts.
+ * Only import small `logic.ts` modules statically here, never a `*Game.tsx` file — that would pull it back into the main bundle.
+ */
+const lazyGame = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 
 export const GAMES: GameDef[] = [
   {
@@ -19,14 +20,14 @@ export const GAMES: GameDef[] = [
     emoji: '',
     adult: false,
     start: () => startDate(),
-    Component: DateGame,
+    Component: lazyGame(() => import('./date/DateGame.tsx').then((m) => ({ default: m.DateGame }))),
   },
   {
     id: 'spy',
     emoji: '🕵️',
     adult: false,
     start: () => ({ type: 'selectGame', gameId: 'spy', phase: 'play', seed: randomSeed() }),
-    Component: SpyGame,
+    Component: lazyGame(() => import('./spy/SpyGame.tsx').then((m) => ({ default: m.SpyGame }))),
   },
   {
     id: 'sync',
@@ -36,7 +37,7 @@ export const GAMES: GameDef[] = [
       type: 'batch',
       actions: [{ type: 'selectGame', gameId: 'sync', phase: 'play', seed: randomSeed(), scores: { team: 0 } }, syncStartTimer(0)],
     }),
-    Component: SyncGame,
+    Component: lazyGame(() => import('./sync/SyncGame.tsx').then((m) => ({ default: m.SyncGame }))),
   },
   {
     id: 'bets',
@@ -49,35 +50,35 @@ export const GAMES: GameDef[] = [
       seed: randomSeed(),
       scores: Object.fromEntries(room.players.map((p) => [chipsKey(p.id), START_CHIPS])),
     }),
-    Component: BetsGame,
+    Component: lazyGame(() => import('./bets/BetsGame.tsx').then((m) => ({ default: m.BetsGame }))),
   },
   {
     id: 'who',
     emoji: '👉',
     adult: false,
     start: () => ({ type: 'selectGame', gameId: 'who', phase: 'play', seed: randomSeed(), scores: { team: 0 } }),
-    Component: WhoGame,
+    Component: lazyGame(() => import('./who/WhoGame.tsx').then((m) => ({ default: m.WhoGame }))),
   },
   {
     id: 'tot',
     emoji: '⚖️',
     adult: false,
     start: () => ({ type: 'selectGame', gameId: 'tot', phase: 'play', seed: randomSeed(), scores: { team: 0 } }),
-    Component: TotGame,
+    Component: lazyGame(() => import('./tot/TotGame.tsx').then((m) => ({ default: m.TotGame }))),
   },
   {
     id: 'closer',
     emoji: '🕯️',
     adult: false,
     start: () => ({ type: 'selectGame', gameId: 'closer', phase: 'play', seed: randomSeed() }),
-    Component: CloserGame,
+    Component: lazyGame(() => import('./closer/CloserGame.tsx').then((m) => ({ default: m.CloserGame }))),
   },
   {
     id: 'wishes',
     emoji: '🔥',
     adult: true,
     start: () => ({ type: 'selectGame', gameId: 'wishes', phase: 'setup', seed: randomSeed() }),
-    Component: WishesGame,
+    Component: lazyGame(() => import('./wishes/WishesGame.tsx').then((m) => ({ default: m.WishesGame }))),
   },
   {
     id: 'auction',
@@ -90,10 +91,9 @@ export const GAMES: GameDef[] = [
       seed: randomSeed(),
       scores: Object.fromEntries(room.players.map((p) => [budgetKey(p.id), START_BUDGET])),
     }),
-    Component: AuctionGame,
+    Component: lazyGame(() => import('./auction/AuctionGame.tsx').then((m) => ({ default: m.AuctionGame }))),
   },
 ];
-
 
 /** Dictionary keys for a game's title / short line / rules. */
 export const gameKeys = (id: GameId) =>

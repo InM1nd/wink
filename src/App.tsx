@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameId } from '../shared/types.ts';
 import { LocalTransport, type Transport, type TransportState } from './net/transport.ts';
-import { RealtimeTransport, loadHostedRoom, type KV } from './net/realtime.ts';
+import { RealtimeTransport, hostStateKey, loadHostedRoom, pruneHostedRooms, type KV } from './net/realtime.ts';
 import { getBusFactory, isOnlineConfigured } from './net/config.ts';
 import { getName, getPlayerId } from './lib/storage.ts';
 import { makeRoomCode, normalizeCode } from '../shared/room.ts';
@@ -13,17 +13,26 @@ import { GameContext, type GameCtx } from './games/engine.tsx';
 import { gameById } from './games/registry.ts';
 import { Card, Sheet } from './components/ui.tsx';
 import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
-import { InviteBuilder } from './screens/InviteBuilder.tsx';
-import { InviteByCode, InviteView } from './screens/InviteView.tsx';
 import { isShortCode } from './invite/store.ts';
-import { ReplyView } from './screens/InviteReply.tsx';
-import { EveningCard } from './screens/EveningCard.tsx';
 import { summarize } from './games/summaries.ts';
 import { encodeSummary } from './games/summaryCodec.ts';
 import { useT } from './i18n/I18n.tsx';
 import { gameKeys } from './games/registry.ts';
 import { useBackLayer, useScrollTop } from './lib/back.ts';
+import { useWakeLock } from './lib/wakeLock.ts';
 import type { RoomState } from '../shared/types.ts';
+
+// Screens most visits never open load on demand (games are lazy in registry.ts).
+const InviteBuilder = lazy(() => import('./screens/InviteBuilder.tsx').then((m) => ({ default: m.InviteBuilder })));
+const InviteView = lazy(() => import('./screens/InviteView.tsx').then((m) => ({ default: m.InviteView })));
+const InviteByCode = lazy(() => import('./screens/InviteView.tsx').then((m) => ({ default: m.InviteByCode })));
+const ReplyView = lazy(() => import('./screens/InviteReply.tsx').then((m) => ({ default: m.ReplyView })));
+const EveningCard = lazy(() => import('./screens/EveningCard.tsx').then((m) => ({ default: m.EveningCard })));
+
+/** Shown for the split second a lazy chunk loads. */
+function Loading() {
+  return <div className="screen" aria-busy="true" />;
+}
 
 const browserKV: KV = {
   get: (k) => localStorage.getItem(k),
@@ -31,10 +40,24 @@ const browserKV: KV = {
     try {
       localStorage.setItem(k, v);
     } catch {
-      /* quota */
+      // Quota: drop every other saved host room (keep the one being written) and try once more.
+      try {
+        const keep = k.startsWith(hostStateKey('')) ? k.slice(hostStateKey('').length) : undefined;
+        pruneHostedRooms(localStorage, Date.now(), { maxCount: 0, keep });
+        localStorage.setItem(k, v);
+      } catch {
+        /* still full or storage blocked */
+      }
     }
   },
 };
+
+// Old hosted rooms are useless after a week; clean them up once per page load.
+try {
+  pruneHostedRooms(localStorage, Date.now());
+} catch {
+  /* storage blocked */
+}
 
 /** One-phone game survives a reload / the phone killing the tab. */
 const LOCAL_KEY = 'cg:localRoom';
@@ -112,17 +135,28 @@ export function App() {
   useScrollTop(`${!!transport}${building !== false}${!!invite}${!!reply}`);
   if (!transport && building)
     return (
-      <InviteBuilder
-        from={getName()}
-        draft={building.draft}
-        startStep={building.step}
-        onBack={home}
-        onOpenReply={(r) => (setBuilding(false), setReply(r))}
-      />
+      <Suspense fallback={<Loading />}>
+        <InviteBuilder
+          from={getName()}
+          draft={building.draft}
+          startStep={building.step}
+          onBack={home}
+          onOpenReply={(r) => (setBuilding(false), setReply(r))}
+        />
+      </Suspense>
     );
   if (!transport && reply)
-    return <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding({ draft, step: 3 }))} />;
-  if (!transport && invite) return 'code' in invite ? <InviteByCode code={invite.code} onHome={home} /> : <InviteView inv={invite.invite} onHome={home} />;
+    return (
+      <Suspense fallback={<Loading />}>
+        <ReplyView reply={reply} onHome={home} onReinvite={(draft) => (history.replaceState(null, '', '/'), setReply(null), setBuilding({ draft, step: 3 }))} />
+      </Suspense>
+    );
+  if (!transport && invite)
+    return (
+      <Suspense fallback={<Loading />}>
+        {'code' in invite ? <InviteByCode code={invite.code} onHome={home} /> : <InviteView inv={invite.invite} onHome={home} />}
+      </Suspense>
+    );
   const saved = !transport ? loadLocalRoom() : null;
   if (!transport)
     return <Home resume={saved ? saved.players.map((p) => p.name).join(' & ') : undefined} onInvite={() => setBuilding({})} onChoose={start} presetCode={presetCode} error={homeError} online={isOnlineConfigured()} />;
@@ -137,6 +171,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [evening, setEvening] = useState(false);
   const { t, tl, terr } = useT();
   useEffect(() => transport.subscribe(setState), [transport]);
+  // Screen stays on in a room: a locked host phone freezes the game for both.
+  useWakeLock(true);
 
   const room = state.view;
   const viewer = transport.viewer();
@@ -317,7 +353,11 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       {state.waitingForHost && <p className="banner">{t('room.waitHost', { name: partner?.name ?? t('room.host') })}</p>}
       {!state.waitingForHost && partner && !partner.connected && !transport.local && <p className="banner">{t('room.partnerOffline', { name: partner.name })}</p>}
       {state.error && state.error.message && <p className="banner">{terr(state.error)}</p>}
-      <main className="stack fade-in" key={gameId ?? 'menu'}>{ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}</main>
+      <main className="stack fade-in" key={gameId ?? 'menu'}>
+        <Suspense fallback={<p className="muted center" aria-busy="true">…</p>}>
+          {ctx ? <GameContext.Provider value={ctx}>{content}</GameContext.Provider> : content}
+        </Suspense>
+      </main>
     </div>
   );
 }
