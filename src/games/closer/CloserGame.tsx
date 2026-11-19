@@ -16,7 +16,7 @@ export function CloserGame() {
 
   if (room.game.phase === 'results' || r >= ordered.length) {
     return (
-      <Card className="center reveal-in">
+      <Card className="center reveal-in final">
         <h2>{t('closer.final', { n: r })}</h2>
         <p className="muted">{t('closer.finalSub')}</p>
       </Card>
@@ -29,7 +29,7 @@ export function CloserGame() {
   return (
     <div className="stack">
       <p className="muted center">{t('closer.hint')}</p>
-      <Card className="center closer-card">
+      <Card className="center closer-card stage">
         <span className="date-kicker">{t('closer.n', { n: r + 1 })}</span>
         <h2 className="who-statement" key={r}>
           {tr(ordered[r])}

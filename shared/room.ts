@@ -1,5 +1,7 @@
 import type {
   Action,
+  EveningEntry,
+  GameStats,
   Guard,
   MatchMode,
   PlayerId,
@@ -13,6 +15,9 @@ const MAX_SECRET_BYTES = 20_000;
 const MAX_NAME = 24;
 const MAX_LOG = 30;
 const MAX_LOG_TEXT = 300;
+const MAX_STAT_ROUNDS = 100;
+const MAX_STAKE_TEXT = 60;
+const STAKE_ID = /^[a-z][a-zA-Z]{1,23}$/;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function makeRoomCode(rand: () => number = Math.random): string {
@@ -142,6 +147,22 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
         if (a.spice !== 1 && a.spice !== 2 && a.spice !== 3) return { ok: false, code: 'bad_spice', message: 'Неизвестная острота' };
         room.settings.spice = a.spice;
       }
+      if (a.stake !== undefined) {
+        // Ids only (the text lives in src/content/stakes.ts); a client that does not know an id shows nothing.
+        if (a.stake === null) delete room.settings.stake;
+        else if (typeof a.stake === 'string' && STAKE_ID.test(a.stake)) room.settings.stake = a.stake;
+        else return fail('bad_stake', 'Неизвестная ставка');
+      }
+      if (a.stakeText !== undefined) {
+        const text = String(a.stakeText).trim().slice(0, MAX_STAKE_TEXT);
+        if (text) room.settings.stakeText = text;
+        else delete room.settings.stakeText;
+      }
+      if (a.coinAt !== undefined) {
+        const at = Number(a.coinAt);
+        if (!Number.isFinite(at) || at < 0) return fail('bad_action', 'coinAt must be a time');
+        room.settings.coinAt = at;
+      }
       return { ok: true };
     }
     case 'selectGame': {
@@ -191,7 +212,9 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
       const g = room.game;
       if (!g.id) return fail('no_game', 'Игра не выбрана');
       const log = (room.log ??= []);
-      const entry = { seed: g.seed, gameId: g.id, result: String(a.result ?? '').slice(0, MAX_LOG_TEXT), at: now };
+      const entry: EveningEntry = { seed: g.seed, gameId: g.id, result: String(a.result ?? '').slice(0, MAX_LOG_TEXT), at: now };
+      const stats = cleanStats(room, a.stats);
+      if (stats) entry.stats = stats;
       const i = log.findIndex((e) => e.seed === g.seed && e.gameId === g.id);
       if (i >= 0) log[i] = entry;
       else log.push(entry);
@@ -205,6 +228,20 @@ function applyOne(room: RoomState, actor: PlayerId, a: Action, now: number): App
     default:
       return fail('bad_action', 'Неизвестное действие');
   }
+}
+
+/** Stats come from a client: keep only a known winner and small whole round counts (hit ≤ of). */
+function cleanStats(room: RoomState, s: unknown): GameStats | undefined {
+  if (!s || typeof s !== 'object') return undefined;
+  const { win, hit, of } = s as Record<string, unknown>;
+  const out: GameStats = {};
+  if (typeof win === 'string' && room.players.some((p) => p.id === win)) out.win = win;
+  const total = Math.floor(Number(of));
+  if (Number.isFinite(total) && total > 0 && total <= MAX_STAT_ROUNDS) {
+    out.of = total;
+    out.hit = Math.max(0, Math.min(total, Math.floor(Number(hit)) || 0));
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 function doReveal(room: RoomState, key: string) {

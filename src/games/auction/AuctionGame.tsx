@@ -133,7 +133,7 @@ export function AuctionGame() {
   return (
     <div className="stack">
       <Scores items={[...scoreItems, { label: t('auc.lot'), value: `${r + 1}/${lots}` }]} />
-      <Card className="center">
+      <Card className="center stage">
         <p className="muted">{t('auc.lotN', { n: r + 1 })}</p>
         <h2>{tr(lot.text)}</h2>
       </Card>

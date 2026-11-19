@@ -35,7 +35,7 @@ export function SyncGame() {
 
   if (room.game.phase === 'results') {
     return (
-      <Card className="center">
+      <Card className="center final">
         <h2>{t('sync.final', { n: team, total: SYNC_ROUNDS })}</h2>
         <p>{t(team >= 6 ? 'sync.great' : team >= 3 ? 'sync.ok' : 'sync.low')}</p>
       </Card>
@@ -61,7 +61,7 @@ export function SyncGame() {
   return (
     <div className="stack">
       <Scores items={[{ label: t('c.round'), value: `${r + 1}/${SYNC_ROUNDS}` }, { label: t('sync.matches'), value: team }]} />
-      <Card className="center">
+      <Card className="center stage">
         {!timer && !answers ? (
           <p className="muted">{t('sync.wordAfter')}</p>
         ) : inCountdown ? (
@@ -99,7 +99,7 @@ export function SyncGame() {
       {!answers && submitted && <WaitingForPartner />}
 
       {answers && (
-        <Card className="center reveal-in">
+        <Card className={`center reveal-in${accepted ? ' match' : ''}`}>
           {accepted && <Burst key={r} />}
           <div className="pair">
             <div>

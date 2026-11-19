@@ -14,13 +14,18 @@ import { gameById } from './games/registry.ts';
 import { Card, Sheet } from './components/ui.tsx';
 import { decodeInvite, decodeReply, type Invite } from './invite/invite.ts';
 import { isShortCode } from './invite/store.ts';
-import { summarize } from './games/summaries.ts';
+import { gameStats, summarize } from './games/summaries.ts';
 import { encodeSummary } from './games/summaryCodec.ts';
 import { useT } from './i18n/I18n.tsx';
 import { gameKeys } from './games/registry.ts';
 import { useBackLayer, useScrollTop } from './lib/back.ts';
 import { useWakeLock } from './lib/wakeLock.ts';
-import type { RoomState } from '../shared/types.ts';
+import { withViewTransition } from './lib/viewTransition.ts';
+import { ShareResult } from './components/ShareResult.tsx';
+import type { RoomState, RoomView } from '../shared/types.ts';
+
+/** Game, phase and round: when this changes the screen is a new "scene" and cross-fades in. */
+const sceneOf = (v: RoomView | null) => (v ? `${v.game.id}|${v.game.phase}|${v.game.round}` : '');
 
 // Screens most visits never open load on demand (games are lazy in registry.ts).
 const InviteBuilder = lazy(() => import('./screens/InviteBuilder.tsx').then((m) => ({ default: m.InviteBuilder })));
@@ -170,7 +175,18 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   const [showRules, setShowRules] = useState(false);
   const [evening, setEvening] = useState(false);
   const { t, tl, terr } = useT();
-  useEffect(() => transport.subscribe(setState), [transport]);
+  const sceneRef = useRef<string | null>(null);
+  useEffect(
+    () =>
+      transport.subscribe((s) => {
+        const scene = sceneOf(s.view);
+        const changed = sceneRef.current !== null && scene !== sceneRef.current;
+        sceneRef.current = scene;
+        if (changed) withViewTransition(() => setState(s));
+        else setState(s);
+      }),
+    [transport],
+  );
   // Screen stays on in a room: a locked host phone freezes the game for both.
   useWakeLock(true);
 
@@ -208,7 +224,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       handoff: () => {
         if (transport instanceof LocalTransport) {
           transport.switchViewer();
-          setHandoffTo(transport.viewer());
+          withViewTransition(() => setHandoffTo(transport.viewer()));
         }
       },
     };
@@ -241,7 +257,7 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       <div className="screen handoff">
         <p>{t('room.passPhone')}</p>
         <h1>{name}</h1>
-        <button className="btn" onClick={() => setHandoffTo(null)}>
+        <button className="btn" onClick={() => withViewTransition(() => setHandoffTo(null))}>
           {t('room.iAm', { name: name ?? '' })}
         </button>
       </div>
@@ -252,7 +268,8 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
   // Leaving a game writes its summary to the evening log (same batch, so it lands once).
   const exitGame = () => {
     const parts = summarize(room);
-    send({ type: 'batch', actions: [...(parts ? [{ type: 'logGame' as const, result: encodeSummary(parts) }] : []), { type: 'selectGame', gameId: null }] });
+    const stats = gameStats(room) ?? undefined;
+    send({ type: 'batch', actions: [...(parts ? [{ type: 'logGame' as const, result: encodeSummary(parts), stats }] : []), { type: 'selectGame', gameId: null }] });
   };
   exitGameRef.current = exitGame;
   const publicMode = room.settings.publicMode;
@@ -270,9 +287,15 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
       />
     );
   } else if (!game && evening) {
-    content = <EveningCard room={room} onBack={() => setEvening(false)} />;
+    content = <EveningCard room={room} onBack={() => withViewTransition(() => setEvening(false))} />;
   } else if (!game) {
-    content = <GameMenu onAdult={(id) => setAdultFor(id)} onEditBoundaries={() => setAdultFor('edit')} onEvening={() => setEvening(true)} />;
+    content = (
+      <GameMenu
+        onAdult={(id) => withViewTransition(() => setAdultFor(id))}
+        onEditBoundaries={() => withViewTransition(() => setAdultFor('edit'))}
+        onEvening={() => withViewTransition(() => setEvening(true))}
+      />
+    );
   } else if (game.adult && publicMode) {
     content = (
       <Card className="center">
@@ -315,12 +338,13 @@ function Room({ transport, onLeave }: { transport: Transport; onLeave: (error?: 
         <div className="game-body">
           <game.Component />
         </div>
+        {room.game.phase === 'results' && <ShareResult room={room} />}
       </>
     );
   }
 
   return (
-    <div className="screen">
+    <div className={`screen room${game ? ' in-game' : ''}`}>
       <header className="topbar">
         <button className="back-btn" onClick={() => (adultFor ? setAdultFor(null) : game ? exitGame() : evening ? setEvening(false) : onLeave())}>
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

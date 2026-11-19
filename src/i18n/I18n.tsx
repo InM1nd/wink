@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DICTS, type ListKey, type TextKey } from './ui.ts';
 import type { WhenFormat } from '../invite/invite.ts';
-import { LANGS, LOCALE, detectLang, fmt, isLang, pluralIndex, type L, type Lang, type Params } from './lang.ts';
+import { DEFAULT_LANG, LANGS, LOCALE, fmt, isLang, pluralIndex, type L, type Lang, type Params } from './lang.ts';
 
 const KEY = 'cg:lang';
 
@@ -12,7 +12,7 @@ function initialLang(): Lang {
   } catch {
     /* storage blocked */
   }
-  return detectLang(navigator.languages?.length ? navigator.languages : [navigator.language]);
+  return DEFAULT_LANG;
 }
 
 export interface I18n {

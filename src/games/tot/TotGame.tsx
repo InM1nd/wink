@@ -18,7 +18,7 @@ export function TotGame() {
   if (room.game.phase === 'results') {
     const pct = Math.round((team / TOT_ROUNDS) * 100);
     return (
-      <Card className="center reveal-in">
+      <Card className="center reveal-in final">
         {pct >= 70 && <Burst />}
         <h2>{t('tot.final', { n: team, total: TOT_ROUNDS })}</h2>
         <p className="big">{pct}%</p>
@@ -61,7 +61,7 @@ export function TotGame() {
       )}
       {!values && submitted && <WaitingForPartner />}
       {values && (
-        <Card className="center reveal-in">
+        <Card className={`center reveal-in${match ? ' match' : ''}`}>
           {match && <Burst key={r} />}
           <div className="pair">
             {[me, partner].map((p) => (

@@ -19,7 +19,7 @@ export function WhoGame() {
     const [top] = [...room.players].sort((a, b) => tally[b.id] - tally[a.id]);
     const even = tally[me.id] === tally[partner.id];
     return (
-      <Card className="center reveal-in">
+      <Card className="center reveal-in final">
         {team >= 7 && <Burst />}
         <h2>{t('who.agree', { n: team, total: WHO_ROUNDS })}</h2>
         <p>{t(team >= 7 ? 'who.great' : team >= 4 ? 'who.ok' : 'who.low')}</p>
@@ -48,7 +48,7 @@ export function WhoGame() {
   return (
     <div className="stack">
       <Scores items={[{ label: t('c.round'), value: `${r + 1}/${WHO_ROUNDS}` }, { label: t('who.agreed'), value: team }]} />
-      <Card className="center">
+      <Card className="center stage">
         <p className="muted">{t('who.tap')}</p>
         <h2 className="who-statement" key={r}>
           {statement}
@@ -70,7 +70,7 @@ export function WhoGame() {
       {!values && submitted && <WaitingForPartner />}
 
       {values && (
-        <Card className="center reveal-in">
+        <Card className={`center reveal-in${agreed ? ' match' : ''}`}>
           {agreed && <Burst key={r} />}
           <div className="pair">
             <div>

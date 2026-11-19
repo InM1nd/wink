@@ -1,4 +1,4 @@
-import type { PlayerId, RoomView } from '../../shared/types.ts';
+import type { GameStats, PlayerId, RoomView } from '../../shared/types.ts';
 import type { SummaryPart } from './summaryCodec.ts';
 import { chipsKey } from './bets/logic.ts';
 import { spyScores } from './spy/logic.ts';
@@ -87,6 +87,51 @@ export function summarize(room: RoomView): SummaryPart[] | null {
       }
       if (room.revealed[dateSecretKey(room.game.seed, 'mission')]) parts.push(['sum.dateMissions']);
       return parts.length ? parts : null;
+    }
+    default:
+      return null;
+  }
+}
+
+/** Higher of two scores, or no winner on a tie. */
+const winnerOf = (scores: Record<PlayerId, number>, a: PlayerId, b: PlayerId): PlayerId | undefined =>
+  (scores[a] ?? 0) === (scores[b] ?? 0) ? undefined : (scores[a] ?? 0) > (scores[b] ?? 0) ? a : b;
+
+/**
+ * What this game adds to the evening score: a winner for competitive games (👑),
+ * matched / compared rounds for the "chemistry" (💞). 18+ games add nothing. `null` = nothing to add.
+ */
+export function gameStats(room: RoomView): GameStats | null {
+  const [a, b] = room.players;
+  if (!a || !b) return null;
+  const team = room.scores.team ?? 0;
+  switch (room.game.id) {
+    case 'sync':
+    case 'who':
+    case 'tot': {
+      const { played } = playedRounds(room);
+      return played ? { hit: Math.min(team, played), of: played } : null;
+    }
+    case 'bets': {
+      if (room.game.round === 0 && room.game.phase !== 'results') return null;
+      const res = Object.entries(room.game.data).filter(([k, v]) => /^res:\d+$/.test(k) && (v === 'hit' || v === 'miss'));
+      const out: GameStats = {};
+      const win = winnerOf({ [a.id]: room.scores[chipsKey(a.id)] ?? 0, [b.id]: room.scores[chipsKey(b.id)] ?? 0 }, a.id, b.id);
+      if (win) out.win = win;
+      if (res.length) Object.assign(out, { hit: res.filter(([, v]) => v === 'hit').length, of: res.length });
+      return Object.keys(out).length ? out : null;
+    }
+    case 'spy': {
+      const { scores, history } = spyScores(room);
+      if (!history.length) return null;
+      const win = winnerOf(scores, a.id, b.id);
+      return win ? { win } : null;
+    }
+    case 'date': {
+      const quick = room.revealed[dateSecretKey(room.game.seed, 'quick')];
+      if (quick?.kind !== 'all') return null;
+      const v = Object.values(quick.values);
+      return { hit: v[0] === v[1] ? 1 : 0, of: 1 };
     }
     default:
       return null;

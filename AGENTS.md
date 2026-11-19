@@ -22,14 +22,17 @@ src/net/config.ts      env config; picks the Bus (test hook window.__CG_TEST_BUS
 src/net/supabaseInvites.ts  invite store over Supabase RPCs (own lazy client)
 src/invite/store.ts    short links: publish (short or long fallback), fetch, reply, in-memory fake
 supabase/migrations/   SQL the owner runs once in the Supabase SQL editor
-src/games/engine.tsx   GameContext/useGame + helpers: hasSubmitted, revealedValues, guarded, useTimeLeft
+src/games/engine.tsx   GameContext/useGame, useTimeLeft; re-exports the pure helpers from secrets.ts
+src/games/secrets.ts   pure helpers: hasSubmitted, revealedValues, myValue, guarded (logic.ts files import these, not engine.tsx)
 src/games/registry.ts  list of games (GameDef) — the only place a game is registered
+src/games/summaries.ts evening-log line (summarize) and evening-score numbers (gameStats) per game
+src/games/evening.ts   evening score from the log: 👑 points, 💞 chemistry, verdict, tie-break coin (pure)
 src/games/<id>/        one folder per game, main component <Name>Game.tsx
 src/content/*.ts       all game texts, every item in ru/uk/en (`L` = {ru, uk, en}); adult items carry a boundary tag
-src/i18n/lang.ts       Lang type, detectLang, plurals, fmt (pure)
+src/i18n/lang.ts       Lang type, DEFAULT_LANG, plurals, fmt (pure)
 src/i18n/ui.ts         UI dictionary: `ru` is the source, `uk`/`en` typed against it
 src/i18n/I18n.tsx      I18nProvider, useT() (t, tl, tn, tr, terr, when), LangSwitch
-src/screens/           Home, Lobby, GameMenu, AdultSetup
+src/screens/           Home, Lobby, GameMenu (+ EveningBoard: stake, points, chemistry), EveningCard, AdultSetup
 src/components/ui.tsx  small shared UI pieces (Card, Scores, Countdown, QrCode, WaitingForPartner, HandoffHint, SkipButton)
 scripts/two-client-test.ts  offline protocol test: host + guest RealtimeTransport over MemoryHub
 scripts/ui-smoke.py    optional browser smoke test (Python Playwright + Chrome, channel relayed by the script)
@@ -64,7 +67,7 @@ npm run check        # typecheck + build + test:e2e
 - `selectGame` — start/reset a game (seed, initial `scores`, `phase`). `gameId: null` returns to menu.
 - `patchGame` — set `phase` / `round` / merge flat keys into `game.data` (use keys like `res:<pid>:<n>` so concurrent patches never clobber each other).
 - `submitSecret` — hidden answer. `reveal:'auto'` reveals when both answered (simultaneous reveal); `'manual'` waits for `reveal`; `match:'strict'|'soft'` makes the host reveal only matching keys.
-- `logGame` — upsert the current game's one-line public summary into `room.log` (the evening log, not reset by `selectGame`). Sent with `selectGame null` on «← Игры»; text comes from `src/games/summaries.ts` (counts and names only).
+- `logGame` — upsert the current game's one-line public summary into `room.log` (the evening log, not reset by `selectGame`). Sent with `selectGame null` on «← Игры»; text comes from `src/games/summaries.ts` (counts and names only), plus `stats` from `gameStats` (winner, matched/compared rounds) that feed the evening score. The host cleans `stats` (`cleanStats`).
 - `reveal`, `startTimer` (host-clock `endsAt`; guests correct with `now` from each view), `addScore`.
 - `batch` with guard `if: {gameId, phase, round, absent}` — atomic; use the `guarded(room, actions)` helper for every "Дальше" so double taps on two phones apply once.
 - Determinism: derive decks/penalties from `room.game.seed` (`shuffled`, `pick` in `src/lib/random.ts`), never from `Math.random()` at render time.
@@ -73,13 +76,13 @@ npm run check        # typecheck + build + test:e2e
 ## How to add a new game
 1. Add the id to `GameId` in `shared/types.ts`.
 2. Put texts in `src/content/<game>.ts` (≥ 20 items, each with ru/uk/en; adult items use `AdultItem` with a tag).
-3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting).
-4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `start(room)` and a lazy `Component` (`lazyGame(() => import(...))`); add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`. Each game is its own chunk: anything the registry or `summaries.ts` needs (keys, start constants, scoring) goes in `src/games/<id>/logic.ts` — never import a `*Game.tsx` statically.
-5. Document rules/phases/data keys in `design/SPEC.md`.
+3. Create `src/games/<id>/<Name>Game.tsx` using `useGame()`; render a results phase; include `SkipButton` and `HandoffHint` (and `WaitingForPartner` after submitting). Give the card the round is about `className="stage"` (it fills the spare height, so buttons sit under the thumb), the results card `final`, and a matching reveal card `match`.
+4. Register it in `src/games/registry.ts` with `emoji`, `adult`, `scoring` (`'crown'` if it has a winner, `'chem'` if it counts matches; never for 18+), `start(room)` and a lazy `Component` (`lazyGame(() => import(...))`); add `g.<id>.title`, `g.<id>.short`, `g.<id>.rules` to all three dictionaries in `src/i18n/ui.ts`. Each game is its own chunk: anything the registry or `summaries.ts` needs (keys, start constants, scoring) goes in `src/games/<id>/logic.ts` — never import a `*Game.tsx` statically.
+5. Add the game to `summarize` and, if it has a winner or matching rounds, to `gameStats` in `src/games/summaries.ts`. Document rules/phases/data keys in `design/SPEC.md`.
 6. Extend `scripts/two-client-test.ts` with at least one full round of the new game.
 
 ## Language & content
-- The app speaks **Ukrainian, Russian and English**; the player picks the language (Home and the game menu), default from the browser. Code, identifiers and comments are English.
+- The app speaks **Ukrainian, Russian and English**; the player picks the language (Home and the game menu), default Ukrainian (`DEFAULT_LANG`). Code, identifiers and comments are English.
 - UI labels go through `useT().t('key')` (dictionary in `src/i18n/ui.ts`); never hardcode user-facing strings in components. tsc fails if a key is missing in `uk`/`en`; the e2e test also checks placeholders match.
 - Content lives only in `src/content/`, every item as `{ ru, uk, en }` in the same order, rendered with `tr()`. Decks are picked by seed + index, so two phones in different languages stay in sync.
 - **Never put translated text into shared room state.** Store ids, indices and dictionary keys + params (see `summaryCodec.ts` for the evening log); each phone renders in its own language. Engine errors are mapped by `code` on the client.

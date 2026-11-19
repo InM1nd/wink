@@ -3,20 +3,46 @@ import { createPortal } from 'react-dom';
 import { useGame } from '../games/engine.tsx';
 import { useT } from '../i18n/I18n.tsx';
 import { useBackLayer } from '../lib/back.ts';
+import { buzz } from '../lib/haptics.ts';
+
+export { buzz };
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <div className={`card ${className}`}>{children}</div>;
 }
 
-/** Shown after I submitted a secret answer and the partner has not yet. */
-export function WaitingForPartner({ text }: { text?: string }) {
-  const { partner, local } = useGame();
-  const { t } = useT();
+const initial = (name: string) => ([...name.trim()][0] ?? '?').toUpperCase();
+
+/** Round initial with a state badge: answered (✓), thinking (…), offline. */
+export function Avatar({ name, state }: { name: string; state: 'done' | 'thinking' | 'off' }) {
   return (
-    <Card className="center">
+    <span className={`avatar ${state}`}>
+      <span className="avatar-face" aria-hidden="true">
+        {initial(name)}
+      </span>
+      <span className="avatar-badge" aria-hidden="true">
+        {state === 'done' ? '✓' : state === 'thinking' ? <i /> : '•'}
+      </span>
+      <span className="avatar-name">{name}</span>
+    </span>
+  );
+}
+
+/** Shown after I submitted a secret answer and the partner has not yet: who is ready, who is still thinking. */
+export function WaitingForPartner({ text }: { text?: string }) {
+  const { me, partner, local } = useGame();
+  const { t } = useT();
+  const offline = !local && !partner.connected;
+  return (
+    <Card className="center waiting">
+      <div className="duo">
+        <Avatar name={me.name} state="done" />
+        <span className="duo-link" aria-hidden="true" />
+        <Avatar name={partner.name} state={offline ? 'off' : 'thinking'} />
+      </div>
       <p className="muted">{text ?? t('ui.waiting', { name: partner.name })}</p>
       {local && <p>{t('ui.passNow')}</p>}
-      {!local && !partner.connected && <p className="warn">{t('ui.partnerOffline', { name: partner.name })}</p>}
+      {offline && <p className="warn">{t('ui.partnerOffline', { name: partner.name })}</p>}
     </Card>
   );
 }
@@ -46,13 +72,21 @@ export function Scores({ items }: { items: { label: string; value: number | stri
   );
 }
 
+/** Shrinking bar that turns from gold to red; the last seconds tick on the phone. */
 export function Countdown({ ms, total }: { ms: number; total: number }) {
   const { t } = useT();
   const pct = total > 0 ? Math.max(0, Math.min(100, (ms / total) * 100)) : 0;
+  const secs = Math.ceil(ms / 1000);
+  useEffect(() => {
+    if (secs > 0 && secs <= 3) buzz(15);
+  }, [secs]);
+  const tone = ms > 0 && ms <= 5000 ? ' hurry' : pct < 50 ? ' low' : '';
   return (
-    <div className={`countdown${ms > 0 && ms <= 5000 ? ' hurry' : ''}`} aria-label={t('ui.secondsLeft', { n: Math.ceil(ms / 1000) })}>
-      <div className="countdown-bar" style={{ width: `${pct}%` }} />
-      <span>{Math.ceil(ms / 1000)}</span>
+    <div className={`countdown${tone}`} role="timer" aria-label={t('ui.secondsLeft', { n: secs })}>
+      <div className="countdown-track">
+        <div className="countdown-bar" style={{ transform: `scaleX(${pct / 100})` }} />
+      </div>
+      <span key={secs <= 5 ? secs : 'n'}>{secs}</span>
     </div>
   );
 }
@@ -82,15 +116,6 @@ export function SkipButton({ onClick, label }: { onClick: () => void; label?: st
       {label ?? t('c.skip')} <span className="muted">{t('c.noPenalty')}</span>
     </button>
   );
-}
-
-/** Short vibration on phones that support it (Android; iOS Safari ignores it). */
-export function buzz(pattern: number | number[] = 30) {
-  try {
-    navigator.vibrate?.(pattern);
-  } catch {
-    /* not allowed */
-  }
 }
 
 const BURST_GLYPHS = ['❤️', '✨', '💖', '🥂', '💫', '💋'];

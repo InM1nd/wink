@@ -13,7 +13,7 @@ import { whoTally } from '../src/games/who/logic.ts';
 import { fetchInvite, isShortCode, memoryInviteStore, publishInvite, saveReply, type InviteStore } from '../src/invite/store.ts';
 import { decodeSummary, encodeSummary } from '../src/games/summaryCodec.ts';
 import { DICTS } from '../src/i18n/ui.ts';
-import { detectLang, fmt, pluralIndex, type L } from '../src/i18n/lang.ts';
+import { DEFAULT_LANG, fmt, pluralIndex, type L } from '../src/i18n/lang.ts';
 import { SYNC_PENALTIES, SYNC_WORDS } from '../src/content/sync.ts';
 import { MISSIONS } from '../src/content/spy.ts';
 import { WHO_STATEMENTS } from '../src/content/who.ts';
@@ -27,7 +27,10 @@ import { decodeInvite, decodeReply, emptyInvite, encodeInvite, encodeReply, invi
 import { deckFor, effectiveSpice } from '../src/content/stage.ts';
 import { CHOICES } from '../src/content/thisorthat.ts';
 import { CLOSER } from '../src/content/closer.ts';
-import { applyAction, createRoom } from '../shared/room.ts';
+import { applyAction, createRoom, joinRoom, projectRoom } from '../shared/room.ts';
+import { CUSTOM_STAKE, STAKES, currentStake, stakesFor } from '../src/content/stakes.ts';
+import { chemistryTier, coinLoser, eveningScore, lastLogAt, verdictOf } from '../src/games/evening.ts';
+import { gameStats } from '../src/games/summaries.ts';
 import { dateMissionIndex, dateSecretKey, revealDateMissions, saveDateSecret, startDate } from '../src/games/date/logic.ts';
 
 let failures = 0;
@@ -327,7 +330,7 @@ async function main() {
   });
   check(badParams.length === 0, `translations keep the same {placeholders}${badParams.length ? ': ' + badParams.join(', ') : ''}`);
   check([1, 2, 5, 21].map((n) => pluralIndex('ru', n)).join() === '0,1,2,0' && [1, 3, 11].map((n) => pluralIndex('uk', n)).join() === '0,1,2' && [1, 2].map((n) => pluralIndex('en', n)).join() === '0,2', 'plural forms per language');
-  check(detectLang(['uk-UA']) === 'uk' && detectLang(['be']) === 'ru' && detectLang(['de-DE', 'en-US']) === 'en' && detectLang(['fr']) === 'en', 'default language from the browser');
+  check(DEFAULT_LANG === 'uk', 'Ukrainian is the default language');
   check(fmt('{a} & {b}', { a: 'Аня', b: 'Max' }) === 'Аня & Max', 'message params');
   const parts = encodeSummary([['sum.who', { n: 3, total: 5, name: 'Аня' }]]);
   check(decodeSummary(parts)?.[0][0] === 'sum.who' && decodeSummary('Старая запись') === null, 'evening log stores keys (each phone translates), old plain text still readable');
@@ -393,6 +396,69 @@ async function main() {
     check(themed?.theme === 'neon' && themed?.tease === '1', 'invite keeps its card style and the runaway-No flag');
     const odd = decodeInvite(encodeInvite({ ...emptyInvite('Аня'), plan: 'Каток', theme: '<script>', tease: 'yes' }));
     check(odd?.theme === '' && odd?.tease === '', 'unknown style / flag values are dropped');
+  }
+
+  console.log('Ставка вечера и химия');
+  {
+    const ids = STAKES.map((s) => s.id);
+    check(new Set(ids).size === ids.length && ids.every((id) => /^[a-z][a-zA-Z]{1,23}$/.test(id)) && !ids.includes(CUSTOM_STAKE), 'stake ids unique and storable');
+    check(STAKES.every((s) => s.text.ru && s.text.uk && s.text.en && !/[А-Яа-яІіЇїЄєҐґ]/.test(s.text.en)), 'every stake in ru/uk/en');
+    const firstLight = stakesFor({ stage: 1, spice: 1 }).map((s) => s.id);
+    const coupleFlirty = stakesFor({ stage: 3, spice: 2 }).map((s) => s.id);
+    check(firstLight.length >= 8 && !firstLight.includes('breakfast') && !firstLight.includes('kiss') && coupleFlirty.includes('massage') && coupleFlirty.includes('dessert'), 'stakes fit the stage; flirty ones only on a flirty evening');
+
+    const room = createRoom('STAK', 'p1', 'Аня', 0);
+    joinRoom(room, 'p2', 'Макс', 0);
+    check(applyAction(room, 'p2', { type: 'setSettings', stake: 'dessert' }, 1).ok && room.settings.stake === 'dessert', 'either player sets the stake (stored as an id)');
+    check(!applyAction(room, 'p1', { type: 'setSettings', stake: 'Угощает!' }, 2).ok && room.settings.stake === 'dessert', 'stake that is not an id rejected');
+    applyAction(room, 'p1', { type: 'setSettings', stake: CUSTOM_STAKE, stakeText: `  ${'я'.repeat(90)}  ` }, 3);
+    check(room.settings.stake === CUSTOM_STAKE && room.settings.stakeText?.length === 60, 'own stake text trimmed and capped');
+    check(currentStake(room.settings)?.text === room.settings.stakeText && currentStake({ stake: 'nope' }) === null && currentStake({ stake: 'taxi' })?.emoji === '🚕', 'current stake resolves ids, own text, unknown ids');
+    applyAction(room, 'p1', { type: 'setSettings', stake: null }, 4);
+    check(room.settings.stake === undefined, 'stake can be cleared');
+    check(!applyAction(room, 'p1', { type: 'setSettings', coinAt: -5 }, 5).ok, 'bad coin time rejected');
+
+    applyAction(room, 'p1', { type: 'selectGame', gameId: 'sync', seed: 11 }, 10);
+    applyAction(room, 'p1', { type: 'logGame', result: '[]', stats: { win: 'p1', hit: 9, of: 4 } }, 11);
+    applyAction(room, 'p1', { type: 'selectGame', gameId: 'tot', seed: 12 }, 12);
+    applyAction(room, 'p1', { type: 'logGame', result: '[]', stats: { win: 'intruder', hit: 1, of: 999 } as never }, 13);
+    const [e1, e2] = room.log ?? [];
+    check(e1.stats?.win === 'p1' && e1.stats.hit === 4 && e1.stats.of === 4 && e2.stats === undefined, 'game stats cleaned: hit ≤ of, unknown winner and huge counts dropped');
+
+    const log = [
+      { seed: 1, gameId: 'bets' as const, result: '', at: 100, stats: { win: 'p2', hit: 3, of: 5 } },
+      { seed: 2, gameId: 'sync' as const, result: '', at: 200, stats: { hit: 6, of: 8 } },
+      { seed: 3, gameId: 'spy' as const, result: '', at: 300, stats: { win: 'p1' } },
+      { seed: 4, gameId: 'closer' as const, result: '', at: 400 },
+    ];
+    const players = [{ id: 'p1' }, { id: 'p2' }];
+    const sc = eveningScore(players, log);
+    check(sc.crowns.p1 === 1 && sc.crowns.p2 === 1 && sc.leader === null && sc.chemistry === 69 && sc.games === 4, 'evening score: crowns per winner, chemistry = matched / compared rounds');
+    check(eveningScore(players, log.slice(0, 2)).leader === 'p2' && eveningScore(players, []).chemistry === null, 'leader with more crowns; no chemistry before matching games');
+    check(chemistryTier(30) === 1 && chemistryTier(50) === 2 && chemistryTier(69) === 3 && chemistryTier(90) === 4, 'chemistry tiers');
+    const tie = verdictOf('STAK', players, log, {});
+    const flipped = verdictOf('STAK', players, log, { coinAt: lastLogAt(log) });
+    const otherOrder = verdictOf('STAK', [...players].reverse(), log, { coinAt: 400 });
+    check(tie.kind === 'tie' && tie.loser === null && flipped.kind === 'tie' && !!flipped.loser && otherOrder.kind === 'tie' && otherOrder.loser === flipped.loser, 'tie waits for the coin; the coin gives the same loser on both phones');
+    check(verdictOf('STAK', players, [...log, { seed: 5, gameId: 'spy', result: '', at: 500, stats: { win: 'p1' } }], { coinAt: 400 }).kind === 'winner', 'a new win after the coin settles it normally');
+    const losers = new Set(Array.from({ length: 40 }, (_, i) => coinLoser('STAK', i * 1000, players)));
+    check(losers.size === 2, 'the coin can land on either player');
+
+    const syncRoom = createRoom('SYNC', 'p1', 'Аня', 0);
+    joinRoom(syncRoom, 'p2', 'Макс', 0);
+    applyAction(syncRoom, 'p1', { type: 'selectGame', gameId: 'sync', seed: 5, scores: { team: 2 }, data: { 'res:0': true, 'res:1': true, 'res:2': false, 'res:3': 'skip' } }, 1);
+    const betsRoom = createRoom('BETS', 'p1', 'Аня', 0);
+    joinRoom(betsRoom, 'p2', 'Макс', 0);
+    applyAction(betsRoom, 'p1', { type: 'selectGame', gameId: 'bets', phase: 'results', seed: 6, scores: { 'chips:p1': 4, 'chips:p2': 13 }, data: { 'res:0': 'hit', 'res:1': 'miss', 'res:2': 'hit' } }, 1);
+    const ss = gameStats(projectRoom(syncRoom, 'p1'));
+    const bs = gameStats(projectRoom(betsRoom, 'p1'));
+    check(ss?.hit === 2 && ss.of === 3 && ss.win === undefined, 'Синхрон adds chemistry (skips not counted), no winner');
+    check(bs?.win === 'p2' && bs.hit === 2 && bs.of === 3, 'Ставки: more chips wins the evening point, guesses count toward chemistry');
+
+    b.act({ type: 'setSettings', stake: 'taxi' });
+    await a.untilView((v) => v.settings.stake === 'taxi', 'stake from guest');
+    await b.untilView((v) => v.settings.stake === 'taxi', 'stake back on guest');
+    check(true, 'stake set on one phone shows on both');
   }
 
   a.t.close();

@@ -13,16 +13,8 @@ export const LOCALE: Record<Lang, string> = { ru: 'ru-RU', uk: 'uk-UA', en: 'en-
 
 export const isLang = (x: unknown): x is Lang => x === 'ru' || x === 'uk' || x === 'en';
 
-/** Browser languages → app language: Ukrainian, Russian (also be/kk), else English. */
-export function detectLang(prefs: readonly string[]): Lang {
-  for (const p of prefs) {
-    const base = p.toLowerCase().split('-')[0];
-    if (base === 'uk') return 'uk';
-    if (base === 'ru' || base === 'be' || base === 'kk') return 'ru';
-    if (base === 'en') return 'en';
-  }
-  return 'en';
-}
+/** Language on first visit, whatever the browser says; after that the player's pick (`cg:lang`) wins. */
+export const DEFAULT_LANG: Lang = 'uk';
 
 /** Plural form index: 0 = one, 1 = few, 2 = many/other (English uses 0 and 2). */
 export function pluralIndex(lang: Lang, n: number): 0 | 1 | 2 {

@@ -53,7 +53,7 @@ button { font-family: inherit; }
 }
 .btn {
   appearance: none; border: 0; border-radius: 999px; padding: 15px 20px; min-height: 48px;
-  font-size: 16px; font-weight: 650; color: var(--cream); cursor: pointer; width: 100%;
+  font-size: 16px; font-weight: 600; color: var(--cream); cursor: pointer; width: 100%;
   background: linear-gradient(135deg, var(--accent) 0%, var(--wine) 100%);
   box-shadow: 0 6px 18px #e0526f40, inset 0 1px 0 #ffffff33;
   transition: transform 120ms ease, filter 120ms ease, opacity 120ms;
@@ -163,11 +163,6 @@ form.row .btn { width: auto; }
 .list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .word { font-size: 52px; font-style: italic; color: var(--cream); animation: pop-in 380ms cubic-bezier(.2,.9,.3,1.3) both; }
 .big-count { font-family: var(--display); font-size: 110px; font-weight: 700; color: var(--accent); line-height: 1; animation: count-pulse 1s ease-out both; }
-.countdown { position: relative; height: 30px; background: #fff4e314; border-radius: 999px; overflow: hidden; text-align: center; line-height: 30px; font-weight: 700; }
-.countdown-bar { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--wine), var(--accent)); transition: width 0.25s linear; }
-.countdown.hurry .countdown-bar { background: linear-gradient(90deg, #c0392b, #ff6b5b); }
-.countdown.hurry span { animation: hurry 0.5s ease-in-out infinite alternate; display: inline-block; }
-.countdown span { position: relative; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; }
 .pair > div { display: flex; flex-direction: column; gap: 4px; background: var(--cream); color: var(--ink); border-radius: 16px; padding: 14px 10px; animation: flip-in 480ms cubic-bezier(.2,.9,.3,1.2) both; }
 .pair > div:nth-child(2) { animation-delay: 140ms; }
@@ -236,7 +231,7 @@ form.row .btn { width: auto; }
 .date-menu-cover .date-cover-copy { position: relative; padding: 22px; }
 .date-menu-cover p { color: #f3dcc8; }
 .date-feature-title { font-size: clamp(30px, 8vw, 42px); }
-.date-feature-action { margin-top: 5px; color: #ffe0bc; font-weight: 650; }
+.date-feature-action { margin-top: 5px; color: #ffe0bc; font-weight: 600; }
 .date-kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 
 .date-card {
@@ -251,7 +246,7 @@ form.row .btn { width: auto; }
 .date-note { color: var(--muted); }
 .date-mission { border-color: #e8b87855; }
 
-.date-action, .date-option, .date-text { min-height: 48px; border: 1px solid transparent; font: inherit; font-weight: 650; cursor: pointer; }
+.date-action, .date-option, .date-text { min-height: 48px; border: 1px solid transparent; font: inherit; font-weight: 600; cursor: pointer; }
 .date-action {
   border-radius: 999px; padding: 13px 20px; color: var(--cream);
   background: linear-gradient(135deg, var(--accent) 0%, var(--wine) 100%); box-shadow: 0 6px 18px #e0526f40, inset 0 1px 0 #ffffff33;
@@ -266,7 +261,7 @@ form.row .btn { width: auto; }
 .date-reveal { animation: date-reveal 260ms ease-out both; }
 .date-result { padding: 12px 14px; border-radius: 14px; background: var(--cream); color: var(--ink); }
 .date-result span { color: #7a5257; font-size: 13px; }
-.date-result p { margin-top: 4px; font-weight: 650; overflow-wrap: anywhere; }
+.date-result p { margin-top: 4px; font-weight: 600; overflow-wrap: anywhere; }
 .date-result-title { font: 600 23px/1.08 var(--display); color: var(--cream); }
 @keyframes date-reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .date-reveal { animation: none; } }
@@ -573,3 +568,182 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .theme-minimal .invite-icon { background: #f1f1f1; }
 .theme-minimal .invite-rows b, .theme-minimal .invite-rows a { color: #111; }
 .theme-minimal .invite-stamp { background: #111; box-shadow: 0 0 0 3px #fff; }
+
+/* ---------- Evening bar pass: game screens fill the phone, gold-framed cards, livelier feedback ---------- */
+:root { --gold-line: #e8b87833; --gold-soft: #e8b87859; --ease-spring: cubic-bezier(.2,.9,.3,1.25); }
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+.score-value, .countdown span, .code, .big-count { font-variant-numeric: tabular-nums; }
+
+/* Layout: in a game the screen is one column; the main card takes the spare height,
+   so the buttons sit at the bottom, under the thumb, instead of mid-screen. */
+.screen.room { display: flex; flex-direction: column; }
+.screen.room > main { flex: 1 0 auto; }
+.in-game .game-body { flex: 1 0 auto; display: flex; flex-direction: column; }
+.in-game .game-body > .stack { flex: 1 0 auto; }
+.in-game .game-body > .stage,
+.in-game .game-body > .final,
+.in-game .game-body > .stack > .stage,
+.in-game .game-body > .stack > .final { flex: 1 0 auto; justify-content: center; min-height: 200px; }
+.in-game .game-body .tot { flex: 1 0 auto; display: flex; flex-direction: column; }
+.in-game .game-body .tot-side { flex: 1 1 0; }
+.in-game .game-body .tot-or { align-self: center; }
+.in-game .game-body .tot-side { min-height: 132px; }
+
+/* Stage: the card the round is about — candlelit, with a thin gold frame inside */
+.stage, .final {
+  position: relative; padding: 26px 20px; border-color: var(--gold-line);
+  background: radial-gradient(130% 90% at 50% 0%, #3d1b27 0%, #2a141d 55%, var(--card) 100%);
+  box-shadow: 0 18px 40px #00000059, inset 0 1px 0 #fff4e30f;
+}
+.stage::before, .final::before {
+  content: ''; position: absolute; inset: 7px; border: 1px solid var(--gold-line); border-radius: calc(var(--radius) - 6px); pointer-events: none;
+}
+.stage > *, .final > * { position: relative; }
+.stage .word { font-size: clamp(48px, 15vw, 66px); line-height: 1.05; overflow-wrap: anywhere; }
+.stage .who-statement { font-size: clamp(28px, 8.4vw, 38px); line-height: 1.15; }
+.stage .wish { flex: 1 0 auto; font-size: clamp(26px, 7.6vw, 32px); }
+.stage .big-count { font-size: clamp(110px, 34vw, 150px); }
+.stage > .muted:first-child, .stage > .date-kicker:first-child { font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.final h2 { font-size: clamp(30px, 9vw, 40px); color: var(--cream); }
+.final::after { content: '✦'; position: absolute; top: 14px; left: 50%; transform: translateX(-50%); color: var(--gold); font-size: 14px; opacity: 0.8; }
+
+/* Reveal: a match glows gold */
+.card.match {
+  border-color: var(--gold-soft);
+  box-shadow: 0 0 0 1px #e8b87840, 0 0 46px #e8b87830, 0 14px 34px #0000005e;
+  animation: flip-in 480ms var(--ease-spring) both, match-glow 1.6s ease-out 420ms both;
+}
+.card.match .pair > div { box-shadow: 0 0 0 2px var(--gold); }
+@keyframes match-glow {
+  0% { box-shadow: 0 0 0 1px #e8b87880, 0 0 80px #e8b87866, 0 14px 34px #0000005e; }
+  100% { box-shadow: 0 0 0 1px #e8b87840, 0 0 46px #e8b87830, 0 14px 34px #0000005e; }
+}
+.burst::before {
+  content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #e8b87840 0%, #e0526f1f 30%, #0000 62%);
+  animation: fade 300ms ease-out both, burst-flash 1100ms ease-out 300ms forwards;
+}
+@keyframes burst-flash { to { opacity: 0; } }
+
+/* Who answered: two avatars, mine ticked, partner still thinking */
+.waiting { gap: 14px; padding: 22px 18px; }
+.duo { display: flex; align-items: flex-start; justify-content: center; gap: 10px; }
+.duo-link { width: 34px; height: 1px; margin-top: 28px; background: linear-gradient(90deg, var(--gold-soft), #e8b87814); }
+.avatar { position: relative; display: grid; justify-items: center; gap: 6px; width: 84px; }
+.avatar-face {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  font: italic 700 26px/1 var(--display); color: var(--cream);
+  background: radial-gradient(circle at 35% 30%, var(--accent), var(--wine) 75%); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--gold-soft);
+}
+.avatar.thinking .avatar-face { background: radial-gradient(circle at 35% 30%, #5a2a3a, #2c1620 75%); color: var(--muted); animation: breathe 1.8s ease-in-out infinite; }
+.avatar.off .avatar-face { background: #2c1620; color: #c4a9a466; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px #fff4e31f; }
+.avatar-badge {
+  position: absolute; top: 38px; left: calc(50% + 14px); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  font: 700 12px/1 'Onest', system-ui, sans-serif; background: var(--ok); color: #10251a; box-shadow: 0 0 0 2px var(--card);
+}
+.avatar.done .avatar-badge { animation: pop-in 360ms var(--ease-spring) both; }
+.avatar.thinking .avatar-badge { background: var(--cream); }
+.avatar.off .avatar-badge { background: #ff5d5d; color: #fff; }
+.avatar-badge i, .avatar-badge i::before, .avatar-badge i::after { width: 3px; height: 3px; border-radius: 50%; background: var(--ink); animation: dot-wave 1.1s ease-in-out infinite; }
+.avatar-badge i { position: relative; display: block; animation-delay: 0.15s; }
+.avatar-badge i::before, .avatar-badge i::after { content: ''; position: absolute; top: 0; }
+.avatar-badge i::before { left: -5px; animation-delay: 0s; }
+.avatar-badge i::after { left: 5px; animation-delay: 0.3s; }
+.avatar-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--text); }
+@keyframes breathe { 50% { transform: scale(1.05); } }
+@keyframes dot-wave { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
+
+/* Timer: thin bar that shrinks gold → rose → red, seconds beside it */
+.countdown { display: flex; align-items: center; gap: 12px; }
+.countdown-track { flex: 1; height: 8px; border-radius: 999px; background: #fff4e314; overflow: hidden; }
+.countdown-bar { height: 100%; border-radius: inherit; transform-origin: left center; background: linear-gradient(90deg, #c9955a, var(--gold)); transition: transform 0.25s linear, background 0.4s; }
+.countdown.low .countdown-bar { background: linear-gradient(90deg, var(--wine), var(--accent)); }
+.countdown.hurry .countdown-bar { background: linear-gradient(90deg, #c0392b, #ff6b5b); }
+.countdown span { min-width: 2ch; text-align: right; font: 700 22px/1 var(--display); color: var(--cream); }
+.countdown.hurry span { color: #ff8a7a; animation: pop-in 300ms var(--ease-spring) both; }
+
+/* Buttons: press in quickly, spring back */
+.btn, .chip, .game-tile, .tot-side, .resume, .plan-tile, .date-action, .date-option {
+  transition: transform 220ms var(--ease-spring), filter 160ms, box-shadow 200ms, background 160ms, border-color 160ms, opacity 120ms;
+}
+.btn:active:not(:disabled), .chip:active, .game-tile:active, .tot-side:active, .resume:active, .plan-tile:active, .date-action:active, .date-option:active {
+  transform: scale(0.96); filter: brightness(0.92); transition-duration: 70ms;
+}
+.btn:not(.ghost):not(.option):not(.yes):not(.maybe):not(.no):active:not(:disabled) { box-shadow: 0 2px 8px #e0526f33, inset 0 1px 0 #ffffff22; }
+.btn.ghost:active, .back-btn:active { background: #fff4e314; }
+.game-tile .emoji { transition: transform 220ms var(--ease-spring); }
+.game-tile:active .emoji { transform: rotate(-8deg) scale(1.08); }
+
+.share-result { margin-top: 4px; }
+
+/* Screen changes cross-fade (View Transitions); the top bar stays put */
+.topbar { view-transition-name: topbar; }
+.screen.room > main { view-transition-name: content; }
+::view-transition-old(content) { animation: vt-out 160ms ease-in both; }
+::view-transition-new(content) { animation: vt-in 300ms cubic-bezier(.2,.9,.3,1) both; }
+@keyframes vt-out { to { opacity: 0; transform: translateY(-8px); } }
+@keyframes vt-in { from { opacity: 0; transform: translateY(14px); } }
+@supports (view-transition-name: a) { .screen.room > main.fade-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+/* Empty stage (before the countdown): a small gold mark instead of a bare line */
+.stage > .muted:only-child::before { content: '✦'; display: block; margin-bottom: 12px; font-size: 26px; letter-spacing: 0; color: var(--gold); opacity: 0.7; }
+
+/* ---------- Evening board: stake, 👑 points, 💞 chemistry ---------- */
+.board {
+  position: relative; display: grid; gap: 12px; padding: 18px; border-radius: var(--radius);
+  border: 1px solid var(--gold-line); color: var(--text);
+  background: radial-gradient(120% 100% at 0% 0%, #3d1b27 0%, #2a141d 60%, var(--card) 100%);
+  box-shadow: 0 14px 34px #0000004d, inset 0 1px 0 #fff4e30f;
+}
+.board-stake { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; }
+.board-kicker { grid-column: 1 / -1; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); }
+.board-stake > p { margin: 0; }
+.board-stake-text { display: flex; gap: 10px; align-items: flex-start; font: 600 19px/1.3 var(--display); color: var(--cream); }
+.board-stake-emoji { font-size: 24px; line-height: 1.1; }
+.board-change { min-height: 44px; padding: 0 4px; color: var(--gold); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.board-pick { grid-column: 1 / -1; justify-self: start; align-self: auto; background: linear-gradient(135deg, #f0c98e 0%, #c9955a 100%); color: var(--ink); box-shadow: 0 6px 16px #e8b87833; }
+.board-score { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding-top: 12px; border-top: 1px solid #fff4e314; }
+.board-side { display: flex; align-items: baseline; gap: 8px; min-width: 0; color: var(--muted); transition: color 200ms; }
+.board-side.right { justify-content: flex-end; }
+.board-side b { flex: none; font: 700 24px/1 var(--display); color: var(--cream); font-variant-numeric: tabular-nums; }
+.board-side.lead { color: var(--gold); }
+.board-side.lead b { color: var(--gold); }
+.board-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.board-vs { color: #fff4e355; font: 700 20px/1 var(--display); }
+.board-chem { display: flex; align-items: center; gap: 10px; }
+.board-chem-label { flex: none; font-weight: 600; font-size: 15px; }
+.chem-track { flex: 1; height: 8px; border-radius: 999px; background: #fff4e314; overflow: hidden; }
+.chem-bar { display: block; height: 100%; border-radius: inherit; transform-origin: left center; background: linear-gradient(90deg, var(--accent-2), var(--accent), #f39ab0); transition: transform 600ms var(--ease-spring); }
+.chem-pct { min-width: 3.2ch; text-align: right; font: 700 20px/1 var(--display); color: var(--cream); font-variant-numeric: tabular-nums; }
+.board-tier { margin: -6px 0 0; text-align: right; font: italic 600 15px/1.3 var(--display); color: #f39ab0; }
+.board .home-invite { margin-top: 2px; }
+
+/* Menu tile marks: what a game adds to the evening score */
+.game-tile { position: relative; }
+.tile-mark { position: absolute; top: 10px; right: 12px; font-size: 15px; opacity: 0.85; }
+
+/* Stake picker */
+.stake-list { display: grid; gap: 8px; }
+.stake-option {
+  display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; text-align: left; cursor: pointer;
+  border-radius: 16px; border: 1px solid #fff4e326; background: #fff4e30a; color: var(--text); font: 600 15px/1.3 'Onest', system-ui, sans-serif;
+  transition: transform 220ms var(--ease-spring), background 160ms, border-color 160ms;
+}
+.stake-option > span { flex: none; font-size: 22px; }
+.stake-option:active { transform: scale(0.97); }
+.stake-option.on { background: var(--cream); color: var(--ink); border-color: var(--cream); }
+
+/* Verdict at the top of the evening recap */
+.verdict { gap: 8px; padding-top: 34px; }
+.verdict h2 { font-size: clamp(26px, 8vw, 34px); }
+.verdict-owes { margin: 6px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--cream); color: var(--ink); font: 600 19px/1.3 var(--display); animation: pop-in 420ms var(--ease-spring) both; }
+.coin { display: inline-grid; place-items: center; font-size: 64px; line-height: 1; margin: 6px 0; animation: pop-in 360ms var(--ease-spring) both; }
+.coin.spinning { animation: coin-flip 1.6s cubic-bezier(.3,.6,.3,1) both; }
+@keyframes coin-flip {
+  0% { transform: translateY(0) rotateY(0) scale(1); }
+  45% { transform: translateY(-70px) rotateY(1440deg) scale(1.15); }
+  100% { transform: translateY(0) rotateY(2880deg) scale(1); }
+}
+.game-tile:has(.tile-mark) { padding-right: 38px; }

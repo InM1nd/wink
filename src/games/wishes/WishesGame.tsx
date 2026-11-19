@@ -49,7 +49,7 @@ export function WishesGame() {
     const maybe = matched.filter((i) => result.matches[i.id] === 'maybe');
     return (
       <div className="stack">
-        <Card className="center reveal-in">
+        <Card className="center reveal-in final">
           {matched.length > 0 && <Burst />}
           <h2>{t('wishes.matches', { n: matched.length })}</h2>
           {matched.length === 0 && <p className="muted">{t('wishes.none')}</p>}
@@ -99,7 +99,7 @@ export function WishesGame() {
         {t('wishes.progress', { i: Math.min(idx + 1, items.length), n: items.length })}
       </p>
       {!done ? (
-        <Card className="center">
+        <Card className="center stage">
           <h2 className="wish">{tr(item.text)}</h2>
           <div className="answers">
             <button className="btn yes" onClick={() => set('yes')}>{t('wishes.yes')}</button>
@@ -114,7 +114,7 @@ export function WishesGame() {
           )}
         </Card>
       ) : (
-        <Card className="center">
+        <Card className="center stage">
           <p>{t('wishes.doneQ')}</p>
           <button className="btn" onClick={submit}>{t('c.send')}</button>
           <button className="btn ghost small" onClick={() => setIdx(0)}>{t('wishes.review')}</button>

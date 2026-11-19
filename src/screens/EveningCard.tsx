@@ -1,9 +1,35 @@
-import { useState } from 'react';
-import type { EveningEntry, RoomView } from '../../shared/types.ts';
+import { useEffect, useState } from 'react';
+import type { EveningEntry, PlayerId, RoomView } from '../../shared/types.ts';
 import { gameById, gameKeys } from '../games/registry.ts';
 import { decodeSummary } from '../games/summaryCodec.ts';
+import { chemistryTier, eveningScore, lastLogAt, verdictOf } from '../games/evening.ts';
+import { useGame } from '../games/engine.tsx';
 import { useT, type I18n } from '../i18n/I18n.tsx';
-import { buzz } from '../components/ui.tsx';
+import { Burst, buzz } from '../components/ui.tsx';
+import { useStakeText } from './EveningBoard.tsx';
+
+const COIN_MS = 1600;
+
+/** The coin result shows only after the spin, on both phones (the one that did not tap spins too). */
+function useCoinReveal(loser: PlayerId | null) {
+  const [shown, setShown] = useState(loser);
+  const [spinning, setSpinning] = useState(false);
+  useEffect(() => {
+    if (loser === shown) return;
+    if (!loser) {
+      setShown(null);
+      return;
+    }
+    setSpinning(true);
+    const id = setTimeout(() => {
+      setSpinning(false);
+      setShown(loser);
+      buzz([20, 40, 20]);
+    }, COIN_MS);
+    return () => clearTimeout(id);
+  }, [loser, shown]);
+  return { shown, spinning };
+}
 
 interface Line {
   emoji: string;
@@ -33,9 +59,26 @@ export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => vo
   const [withAdult, setWithAdult] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  const lines = linesOf(room, withAdult && !room.settings.publicMode, i18n);
+  const games = linesOf(room, withAdult && !room.settings.publicMode, i18n);
   const names = room.players.map((p) => p.name).join(' & ');
   const labels = { kicker: t('eve.kicker').toUpperCase(), tagline: t('home.kicker').toLowerCase() };
+
+  // Verdict and chemistry lead the card (and the stories picture).
+  const { send } = useGame();
+  const stake = useStakeText();
+  const score = eveningScore(room.players, room.log);
+  const verdict = verdictOf(room.code, room.players, room.log, room.settings);
+  const coin = useCoinReveal(verdict.kind === 'tie' ? verdict.loser : null);
+  const name = (pid: PlayerId) => room.players.find((p) => p.id === pid)?.name ?? '?';
+  const head: Line[] = [];
+  if (verdict.kind === 'winner') {
+    head.push({ emoji: '👑', title: t('verdict.lineTitle'), result: stake ? t('verdict.owes', { name: name(verdict.loser), what: stake.what }) : name(verdict.winner) });
+    if (stake) head[0].title = `${t('verdict.lineTitle')}: ${name(verdict.winner)}`;
+  } else if (verdict.kind === 'tie' && stake && coin.shown) {
+    head.push({ emoji: '🪙', title: t('verdict.coinPicked', { name: name(coin.shown) }), result: t('verdict.owes', { name: name(coin.shown), what: stake.what }) });
+  }
+  if (score.chemistry !== null) head.push({ emoji: '💞', title: `${t('board.chem')} ${score.chemistry}%`, result: t(`chem.${chemistryTier(score.chemistry)}`) });
+  const lines = [...head, ...games];
 
   const save = async () => {
     setBusy(true);
@@ -69,6 +112,50 @@ export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => vo
           {t('eve.toGames')}
         </button>
       </div>
+      {verdict.kind !== 'none' && (
+        <section className="card final verdict center" aria-live="polite">
+          <span className="date-kicker">{t('verdict.kicker')}</span>
+          {verdict.kind === 'winner' ? (
+            <>
+              <Burst />
+              <h2>👑 {t('verdict.winner', { name: name(verdict.winner) })}</h2>
+              <p className="muted">{t('verdict.score', { a: score.crowns[verdict.winner], b: score.crowns[verdict.loser] })}</p>
+              {stake ? (
+                <p className="verdict-owes">
+                  <span aria-hidden="true">{stake.emoji}</span> {t('verdict.owes', { name: name(verdict.loser), what: stake.what })}
+                </p>
+              ) : (
+                <p className="muted">{t('verdict.ownWin')}</p>
+              )}
+            </>
+          ) : (
+            <>
+              <h2>{t('verdict.tie', { a: score.crowns[room.players[0].id], b: score.crowns[room.players[1].id] })}</h2>
+              {!stake ? (
+                <p className="muted">{t('verdict.tieFree')}</p>
+              ) : coin.spinning ? (
+                <span className="coin spinning" aria-hidden="true">🪙</span>
+              ) : coin.shown ? (
+                <>
+                  <Burst count={18} />
+                  <span className="coin" aria-hidden="true">🪙</span>
+                  <p className="muted">{t('verdict.coinPicked', { name: name(coin.shown) })}</p>
+                  <p className="verdict-owes">
+                    <span aria-hidden="true">{stake.emoji}</span> {t('verdict.owes', { name: name(coin.shown), what: stake.what })}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="muted">{t('verdict.coinHint')}</p>
+                  <button className="btn" onClick={() => send({ type: 'setSettings', coinAt: lastLogAt(room.log) })}>
+                    🪙 {t('verdict.flip')}
+                  </button>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
       <article className="story">
         <div className="story-cover">
           <span className="date-kicker">{t('eve.kicker')}</span>
@@ -90,7 +177,7 @@ export function EveningCard({ room, onBack }: { room: RoomView; onBack: () => vo
           {lines.length === 0 && <li className="story-empty">{t('eve.empty')}</li>}
         </ol>
         <p className="story-foot">
-          {lines.length} {tn('eve.games', lines.length)} · wink
+          {games.length} {tn('eve.games', games.length)} · wink
         </p>
       </article>
       {hasAdult && !room.settings.publicMode && (

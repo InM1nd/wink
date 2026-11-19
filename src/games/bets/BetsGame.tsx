@@ -47,7 +47,7 @@ export function BetsGame() {
     return (
       <div className="stack">
         <Scores items={scoreItems} />
-        <Card className="center">
+        <Card className="center final">
           <h2>{mine === theirs ? t('bets.tie') : t('bets.win', { name: mine > theirs ? me.name : partner.name })}</h2>
           <p>{t('bets.taxi')}</p>
         </Card>
@@ -57,11 +57,14 @@ export function BetsGame() {
 
   const next = (skipped = false) => {
     const actions: Action[] = [];
+    // 'hit' / 'miss' (not just "done") so the evening chemistry can count how well they guess each other.
+    let outcome: 'skip' | 'hit' | 'miss' = 'skip';
     if (!skipped && values) {
       const ans = values[subjectId] as SubjectAnswer;
       const pred = values[subjectId === me.id ? partner.id : me.id] as Prediction;
       const predictorId = subjectId === me.id ? partner.id : me.id;
       const right = ans.answer === pred.guess;
+      outcome = right ? 'hit' : 'miss';
       actions.push({ type: 'addScore', key: chipsKey(predictorId), delta: right ? pred.bet : -pred.bet });
     }
     const chipsAfter = (pid: PlayerId) => {
@@ -70,7 +73,7 @@ export function BetsGame() {
       return c;
     };
     const over = r + 1 >= BET_ROUNDS || room.players.some((p) => chipsAfter(p.id) <= 0);
-    actions.push({ type: 'patchGame', data: { [`res:${r}`]: skipped ? 'skip' : 'done' } });
+    actions.push({ type: 'patchGame', data: { [`res:${r}`]: outcome } });
     actions.push(over ? { type: 'patchGame', phase: 'results' } : { type: 'patchGame', round: r + 1 });
     send(guarded(room, actions));
   };
@@ -85,7 +88,7 @@ export function BetsGame() {
     const loser = room.players.find((p) => p.id === loserId)!;
     const predictor = room.players.find((p) => p.id === predictorId)!;
     body = (
-      <Card className="center reveal-in">
+      <Card className={`center reveal-in${right ? ' match' : ''}`}>
         {right && <Burst key={r} />}
         <p>
           {t('bets.answered', { name: subject.name })} <b>{tr(q.options[ans.answer])}</b>
@@ -154,7 +157,7 @@ export function BetsGame() {
   return (
     <div className="stack">
       <Scores items={[...scoreItems, { label: t('c.round'), value: `${r + 1}/${BET_ROUNDS}` }]} />
-      <Card className="center">
+      <Card className="center stage">
         <p className="muted">{iAmSubject ? t('bets.aboutYou') : t('bets.about', { name: subject.name })}</p>
         <h2>{tr(q.q)}</h2>
       </Card>

@@ -21,6 +21,15 @@ export interface GameState {
   data: Record<string, unknown>;
 }
 
+/** Numbers a game adds to the evening score: no answers, no texts. */
+export interface GameStats {
+  /** Winner of a competitive game (one evening point, 👑). Absent on a tie or in a cooperative game. */
+  win?: PlayerId;
+  /** Rounds where the two matched, out of `of` compared rounds: the evening's "chemistry" (💞). */
+  hit?: number;
+  of?: number;
+}
+
 /** One finished (or left) game in the evening log. Survives `selectGame`. */
 export interface EveningEntry {
   seed: number;
@@ -28,6 +37,8 @@ export interface EveningEntry {
   /** Short public summary, e.g. "6 совпадений из 8". */
   result: string;
   at: number;
+  /** Optional: entries logged before the evening score existed lack it. */
+  stats?: GameStats;
 }
 
 export interface Timer {
@@ -58,6 +69,12 @@ export interface Settings {
   publicMode: boolean;
   stage?: Stage;
   spice?: Spice;
+  /** What the loser of the evening does: a stake id from `src/content/stakes.ts`, or 'custom' (then `stakeText`). */
+  stake?: string;
+  /** A stake typed by a player; shown as is on both phones, like an invite note. */
+  stakeText?: string;
+  /** Tie broken by a coin: the `at` of the last log entry when it was flipped. The result is derived from it, nobody picks it. */
+  coinAt?: number;
 }
 
 export interface RoomState {
@@ -113,7 +130,7 @@ export interface Guard {
 
 export type Action =
   | { type: 'setProfile'; name?: string; ageOk?: boolean; blocked?: string[] }
-  | { type: 'setSettings'; publicMode?: boolean; stage?: Stage; spice?: Spice }
+  | { type: 'setSettings'; publicMode?: boolean; stage?: Stage; spice?: Spice; stake?: string | null; stakeText?: string; coinAt?: number }
   | {
       type: 'selectGame';
       gameId: GameId | null;
@@ -128,7 +145,7 @@ export type Action =
   | { type: 'startTimer'; key: string; ms: number }
   | { type: 'addScore'; key: string; delta: number }
   /** Upserts the current game's summary into the evening log (keyed by game seed). */
-  | { type: 'logGame'; result: string }
+  | { type: 'logGame'; result: string; stats?: GameStats }
   | { type: 'batch'; if?: Guard; actions: Action[] };
 
 /**

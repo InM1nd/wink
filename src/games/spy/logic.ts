@@ -1,5 +1,5 @@
 import type { PlayerId, RoomView } from '../../../shared/types.ts';
-import { revealedValues } from '../engine.tsx';
+import { revealedValues } from '../secrets.ts';
 
 /**
  * Data keys (game.data):

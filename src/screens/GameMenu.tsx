@@ -5,6 +5,7 @@ import { Sheet } from '../components/ui.tsx';
 import { GAMES, gameKeys } from '../games/registry.ts';
 import { LangSwitch, useT } from '../i18n/I18n.tsx';
 import { useGame } from '../games/engine.tsx';
+import { EveningBoard } from './EveningBoard.tsx';
 
 export function adultReady(players: { ageOk: boolean; boundariesSet: boolean }[]) {
   return players.every((p) => p.ageOk && p.boundariesSet);
@@ -55,11 +56,7 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
           {stage === 1 && <p className="muted small-text">{t('spice.locked')}</p>}
         </Sheet>
       )}
-      {room.log.length > 0 && (
-        <button className="btn home-invite" onClick={onEvening}>
-          {t('menu.evening', { n: room.log.length })}
-        </button>
-      )}
+      <EveningBoard onEvening={onEvening} />
       {GAMES.filter((g) => !(g.adult && publicMode)).map((g, i, list) => (
         <Fragment key={g.id}>
           {g.adult && !list[i - 1]?.adult && <p className="section-label">{t('menu.adult')}</p>}
@@ -83,6 +80,11 @@ export function GameMenu({ onAdult, onEditBoundaries, onEvening }: { onAdult: (i
                 </b>
                 <span className="muted">{t(gameKeys(g.id).short)}</span>
               </span>
+              {g.scoring && (
+                <span className="tile-mark" role="img" aria-label={t(g.scoring === 'crown' ? 'menu.crown' : 'menu.chem')} title={t(g.scoring === 'crown' ? 'menu.crown' : 'menu.chem')}>
+                  {g.scoring === 'crown' ? '👑' : '💞'}
+                </span>
+              )}
             </button>
           )}
         </Fragment>
